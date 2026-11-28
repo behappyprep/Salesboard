@@ -13,6 +13,7 @@ create table if not exists goodworld_private.daily_publication_checks (
  primary key(run_date,check_kind)
 );
 revoke all on table goodworld_private.daily_publication_checks from public,anon,authenticated;
+alter table goodworld_private.daily_publication_checks enable row level security;
 CREATE OR REPLACE FUNCTION goodworld_private.check_daily_publication(p_kind text DEFAULT 'auto'::text)
  RETURNS jsonb
  LANGUAGE plpgsql
