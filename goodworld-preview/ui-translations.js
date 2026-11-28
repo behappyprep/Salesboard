@@ -31,6 +31,9 @@
  }
  const words={};
  for(const [lang,values] of Object.entries(packs))words[lang]=Object.fromEntries(base.map((key,i)=>[key,values[i]]));
+ for(const [locale,values] of Object.entries(window.GW_STATUS_LOCALIZATIONS||{})){
+   if(values&&typeof values==="object")Object.assign(words[locale]||(words[locale]={}),values);
+ }
  function phrase(english){
   const locale=window.GW_I18N?.getLang?.()||"en";
   return words[locale]?.[english]||english;
