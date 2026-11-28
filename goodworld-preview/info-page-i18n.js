@@ -4,12 +4,13 @@
  * Translation JSON is a reviewed artifact, never fetched from third parties in the reader.
  */
 (function(){
- const file="/info-page-translations.json?v=goodworld-info-20261128-1";
+ const fileVersion="gw-info-20261128-2";
  const selectors="input[placeholder],textarea[placeholder],[aria-label],[title]";
  const originals=[];
  const attributes=[];
  const ignoreParents=new Set(["SCRIPT","STYLE","CODE","NOSCRIPT","OPTION","SELECT","SVG"]);
- let loaded=null,loadPromise=null,chosen=0;
+ let activeTranslations=null,chosen=0,originalTitle="";
+ const cache=new Map();
  function currentLang(){return window.GW_I18N?.getLang?.()||"en"}
  function extract(){
   const root=document.body;if(!root)return;
@@ -29,15 +30,21 @@
    }
   }
  }
- function maps(){
-  if(loadPromise)return loadPromise;
-  loadPromise=fetch(file,{cache:"no-cache"}).then(async r=>{
-   if(!r.ok)throw Error("Translation file is unavailable");
+ function maps(lang){
+  const all=window.GW_I18N?.LANGS||[];
+  const index=all.findIndex(x=>x[0]===lang);
+  if(index<0)return Promise.resolve({});
+  const shard=String(Math.floor(index/8)+1).padStart(2,"0");
+  if(cache.has(shard))return cache.get(shard);
+  const url="/info-page-translations-"+shard+".json?v="+fileVersion;
+  const promise=fetch(url,{cache:"no-cache"}).then(async r=>{
+   if(!r.ok)throw Error("Page translation pack is unavailable");
    const parsed=await r.json();
    if(!parsed||typeof parsed!=="object")throw Error("Invalid page translations");
-   loaded=parsed;return parsed;
-  }).catch(()=>{loaded={};return loaded});
-  return loadPromise;
+   return parsed;
+  }).catch(()=>({}));
+  cache.set(shard,promise);
+  return promise;
  }
  function notice(status){
   let el=document.getElementById("gw-info-locale-notice");
@@ -63,6 +70,8 @@
   for(const [el,key,value] of attributes){
    if(el.isConnected)el.setAttribute(key,lang!=="en"&&pack?.[value]||value);
   }
+  document.title=lang!=="en"&&pack?.[originalTitle]||originalTitle;
+  activeTranslations=pack||null;
   if(lang==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";notice(null);}
   else if(pack){document.documentElement.lang=lang;document.documentElement.dir=window.GW_I18N?.direction?.()||"ltr";notice("machine");}
   else{document.documentElement.lang="en";document.documentElement.dir="ltr";notice("missing");}
@@ -70,14 +79,15 @@
  async function refresh(){
   const ticket=++chosen,lang=currentLang();
   if(lang==="en"){translate("en",null);return}
-  const data=await maps();
+  const data=await maps(lang);
   if(ticket!==chosen)return;
   translate(lang,data[lang]||null);
  }
  window.GW_INFO_PAGE_I18N={t(english){
-  const lang=currentLang();return loaded?.[lang]?.[english]||english;
+  return activeTranslations?.[english]||english;
  },refresh};
  function init(){
+  originalTitle=document.title;
   extract();refresh();
   window.addEventListener("goodworld:language-changed",refresh);
   window.addEventListener("goodworld:translations-loaded",refresh);
