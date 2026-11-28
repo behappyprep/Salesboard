@@ -940,6 +940,10 @@
   "credits": "Kilder og fotokreditering",
   "contact": "Kontakt"
 });
+ // Additional GoodWorld interface dictionaries, loaded before this reader script.
+ for(const [locale,pack] of Object.entries(window.GW_EXTRA_LOCALIZATIONS||{})){
+   if(pack?.core && LANGS.some(item=>item[0]===locale))Object.assign(DICT[locale]||(DICT[locale]={}),pack.core);
+ }
  let lang="en", cache=null,cacheLang="en",categoryLabels={},seq=0;
  const supported=new Set(LANGS.map(x=>x[0]));
  const currentParam=new URLSearchParams(location.search).get("lang");
