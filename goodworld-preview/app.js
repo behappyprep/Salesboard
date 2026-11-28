@@ -252,11 +252,11 @@ async function fetchGoodworldImageRights(items){
  }catch(err){console.warn("Photo credits unavailable",err);return null}
 }
 async function loadStories(preserveId){
- if(!client){showToast("Unable to connect to news service");return}
+ if(!client){showToast(ui("Unable to connect to news service"));return}
  const requestedTab=currentTab,requestId=++feedRequestSequence;
  const {data,error}=await client.rpc("get_goodworld_feed",{p_order:requestedTab});
  if(requestId!==feedRequestSequence||requestedTab!==currentTab)return;
- if(error){console.warn("Feed unavailable",error.message);showToast("News temporarily unavailable");return}
+ if(error){console.warn("Feed unavailable",error.message);showToast(ui("News temporarily unavailable"));return}
  const latest=data||[];
  const rights=await fetchGoodworldImageRights(latest);
  if(requestId!==feedRequestSequence||requestedTab!==currentTab)return;
@@ -286,12 +286,12 @@ if(client){
    recoveryMode=false;
    history.replaceState(null,"",location.pathname);
    showPage("profile");
-   showToast("This email link has expired or is invalid. Please request a new link.");
+   showToast(ui("This email link has expired or is invalid. Please request a new link."));
   }else if(recoveryMode){showPage("reset-password")}
   else if(confirmationReturn){
    history.replaceState(null,"",location.pathname);
-   if(session?.user)showToast("Email confirmed. Welcome to GoodWorld!");
-   else {showPage("profile");showToast("Email confirmation complete. Please sign in.")}
+   if(session?.user)showToast(ui("Email confirmed. Welcome to GoodWorld!"));
+   else {showPage("profile");showToast(ui("Email confirmation complete. Please sign in."))}
   }
  });
 }else{
@@ -326,7 +326,7 @@ async function quietlyRefreshFeed(){
  });
  if(same&&!rightsChanged)return;
  stories=data;gwImageRights=nextRights;renderFeed();
- if(previousTop&&stories[0]?.id!==previousTop)showToast("Fresh good news just arrived ✳");
+ if(previousTop&&stories[0]?.id!==previousTop)showToast(ui("Fresh good news just arrived ✳"));
 }
 window.addEventListener("goodworld:language-changed",()=>{if(currentPage==="feed")renderFeed();else if(currentPage!=="reset-password")showPage(currentPage)});
 window.addEventListener("goodworld:translations-loaded",()=>{if(currentPage==="feed")renderFeed()});
@@ -339,7 +339,7 @@ function showModal(title,body,buttonLabel="Got it"){
  modal.querySelector("#dismissModal").onclick=()=>modal.classList.add("hidden");
 }
 modal.addEventListener("click",e=>{if(e.target===modal)modal.classList.add("hidden")});
-function authPrompt(){showPage("profile");showToast("Sign in to like stories")}
+function authPrompt(){showPage("profile");showToast(ui("Sign in to like stories"))}
 async function likeStory(id){
  if(!session?.user){authPrompt();return}
  const story=stories.find(s=>s.id===id);if(!story)return;
@@ -352,7 +352,7 @@ async function likeStory(id){
  const resp=liked
   ? await client.from("goodworld_likes").delete().eq("story_id",id).eq("user_id",session.user.id)
   : await client.from("goodworld_likes").insert({story_id:id,user_id:session.user.id});
- if(resp.error){showToast("Could not save like");await loadStories(id)}
+ if(resp.error){showToast(ui("Could not save like"));await loadStories(id)}
  else{
   window.GWAnalytics?.track(liked?"unlike_story":"like_story",{
    content_type:"article",content_id:story.slug,story_category:story.category
@@ -370,10 +370,10 @@ async function shareStory(id){
  try{
   let method="dialog";
   if(navigator.share){await navigator.share({title:i18n?.translated(s)?.title||s.title,text:"GoodWorld · "+(i18n?.translated(s)?.title||s.title),url});method="native"}
-  else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);showToast("Story link copied");method="clipboard"}
+  else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);showToast(ui("Story link copied"));method="clipboard"}
   else showModal("Share this story",url,"Close");
   window.GWAnalytics?.track("share",{method,content_type:"article",content_id:s.slug});
- }catch(e){if(e.name!=="AbortError")showToast("Could not open share menu")}
+ }catch(e){if(e.name!=="AbortError")showToast(ui("Could not open share menu"))}
 }
 feed.addEventListener("click",e=>{
  const articleLink=e.target.closest(".story-permalink");
@@ -474,8 +474,8 @@ function showPage(which){
      img.alt="Scan to copy the "+item.network+" receiving address";
      img.width=210;img.height=210;
      qrBox.appendChild(img);
-    }catch(error){qrBox.textContent="QR code unavailable. Copy the verified address below."}
-   }else{qrBox.textContent="QR code unavailable. Copy the address below."}
+    }catch(error){qrBox.textContent=ui("QR code unavailable. Copy the verified address below.")}
+   }else{qrBox.textContent=ui("QR code unavailable. Copy the address below.")}
   }
   select.addEventListener("change",()=>{
    renderDonationChoice();
@@ -492,7 +492,7 @@ function showPage(which){
     showToast(item.network+" address copied");
    }catch{
     addressInput.focus();addressInput.select();
-    showToast("Select and copy the address");
+    showToast(ui("Select and copy the address"));
    }
   });
   renderDonationChoice();
@@ -554,22 +554,22 @@ function showPage(which){
    const link=new URL(pasted);
    const expected=new URL(GW_URL);
    if(link.origin!==expected.origin || link.pathname!=="/auth/v1/verify" || link.searchParams.get("type")!=="recovery"){
-    status.textContent="This does not look like a GoodWorld password reset link.";return;
+    status.textContent=ui("This does not look like a GoodWorld password reset link.");return;
    }
    tokenHash=link.searchParams.get("token")||link.searchParams.get("token_hash");
    if(!tokenHash || tokenHash.length>4096 || !/^[A-Za-z0-9_-]+$/.test(tokenHash)){
-    status.textContent="The link does not contain a valid reset token. Request a new email.";return;
+    status.textContent=ui("The link does not contain a valid reset token. Request a new email.");return;
    }
-  }catch{status.textContent="Paste the full link beginning with https:// from your password reset email.";return}
+  }catch{status.textContent=ui("Paste the full link beginning with https:// from your password reset email.");return}
   const button=form.querySelector("#verifyRecoveryLink");
-  button.disabled=true;status.textContent="Checking secure reset link…";
+  button.disabled=true;status.textContent=ui("Checking secure reset link…");
   recoveryMode=true;
   const {data,error}=await client.auth.verifyOtp({token_hash:tokenHash,type:"recovery"});
   button.disabled=false;
   form.querySelector("#recoveryEmailLink").value="";
   if(error){
    recoveryMode=false;
-   status.textContent="Link could not be verified. It may already have been used. Request a new email, then copy its link without opening it.";
+   status.textContent=ui("Link could not be verified. It may already have been used. Request a new email, then copy its link without opening it.");
    return;
   }
   session=data?.session||session;
@@ -580,11 +580,11 @@ function showPage(which){
   const emailInput=form.querySelector("#email");
   const email=emailInput.value.trim();
   if(!email || !emailInput.checkValidity()){
-    status.textContent="Enter your account email above, then tap Forgot password?.";
+    status.textContent=ui("Enter your account email above, then tap Forgot password?.");
     emailInput.focus();return;
   }
   const btn=form.querySelector("#forgotPassword");
-  btn.disabled=true;status.textContent="Sending password reset email…";
+  btn.disabled=true;status.textContent=ui("Sending password reset email…");
   const {error}=await client.auth.resetPasswordForEmail(email,{
     redirectTo:GW_SITE+"/?gw_reset=1"
   });
@@ -592,11 +592,11 @@ function showPage(which){
   const limited=!!error&&(error.status===429||/rate limit|too many requests/i.test(error.message||""));
   status.classList.toggle("limit-warning",limited);
   if(limited){
-   status.textContent="GoodWorld email delivery is temporarily limited. Please do not retry repeatedly. Try later or paste a new, unused reset link from your inbox.";
+   status.textContent=ui("GoodWorld email delivery is temporarily limited. Please do not retry repeatedly. Try later or paste a new, unused reset link from your inbox.");
   }else if(error){
-   status.textContent="Could not send reset email: "+error.message;
+   status.textContent=ui("Could not send reset email: ")+error.message;
   }else{
-   status.textContent="If this email belongs to a GoodWorld account, a password reset link is on its way. Check Inbox and Spam. Copy the link without opening it if it does not redirect correctly.";
+   status.textContent=ui("If this email belongs to a GoodWorld account, a password reset link is on its way. Check Inbox and Spam. Copy the link without opening it if it does not redirect correctly.");
   }
  });
  }
