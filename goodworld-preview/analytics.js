@@ -86,6 +86,34 @@
   if(settingsButton)settingsButton.hidden=true;
   banner.querySelector(".gw-consent-accept")?.focus();
  }
+ const privacyIntro="We use optional Google Analytics to understand which stories readers enjoy. No analytics is sent unless you agree. You can change your choice anytime. ";
+ function translatePrivacyControls(){
+  const root=document.getElementById("gw-privacy-controls");
+  if(!root)return;
+  const lang=window.GW_I18N?.getLang?.()||(()=>{try{return localStorage.getItem("goodworld:language")||"en"}catch{return "en"}})();
+  const dict=window.GW_STATUS_LOCALIZATIONS?.[lang]||{};
+  const tr=english=>dict[english]||english;
+  const strong=root.querySelector(".gw-consent-copy strong");
+  if(strong)strong.textContent=tr("Good news, your choice.");
+  const intro=root.querySelector(".gw-consent-copy p");
+  if(intro){
+    for(const child of intro.childNodes){
+      if(child.nodeType===Node.TEXT_NODE){child.nodeValue=tr(privacyIntro);break}
+    }
+    const link=intro.querySelector("a");
+    if(link)link.textContent=tr("Privacy details");
+  }
+  const decline=root.querySelector(".gw-consent-decline");
+  if(decline)decline.textContent=tr("Decline");
+  const accept=root.querySelector(".gw-consent-accept");
+  if(accept)accept.textContent=tr("Accept analytics");
+  if(settingsButton){
+    settingsButton.textContent=tr("Privacy choices");
+    settingsButton.setAttribute("aria-label",tr("Change analytics privacy settings"));
+  }
+  if(banner)banner.setAttribute("aria-label",tr("Analytics privacy choice"));
+ }
+ window.addEventListener("goodworld:language-changed",translatePrivacyControls);
  function initUi(){
   const root=document.createElement("div");
   root.id="gw-privacy-controls";
@@ -116,6 +144,7 @@
   if(preference==="unset")banner.hidden=false;
   else settingsButton.hidden=false;
   if(preference==="accepted")setupTag();
+  translatePrivacyControls();
  }
  window.GWAnalytics=Object.freeze({
   enabled:()=>preference==="accepted",
