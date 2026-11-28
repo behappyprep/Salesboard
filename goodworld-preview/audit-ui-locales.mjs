@@ -9,6 +9,7 @@ import vm from "node:vm";
 const root = dirname(fileURLToPath(import.meta.url));
 const reader = readFileSync(join(root, "i18n.js"), "utf8");
 const account = readFileSync(join(root, "ui-translations.js"), "utf8");
+const extras = readFileSync(join(root, "ui-additional-locales.js"), "utf8");
 
 function extract(source, start, end, expression) {
  const startAt = source.indexOf(start);
@@ -24,6 +25,12 @@ const { LANGS, BASE, DICT, PUBLISHED_LOCALE_CODES } =
 const { base, packs } =
  extract(account, " const base=", " const words={};", "{ base, packs }");
 
+const env = { window: {} };
+vm.runInNewContext(extras, env, { timeout: 500 });
+for(const [code,pack] of Object.entries(env.window.GW_EXTRA_LOCALIZATIONS||{})){
+  if(pack?.core) Object.assign(DICT[code]||(DICT[code]={}),pack.core);
+  if(pack?.account) packs[code]=pack.account;
+}
 const coreKeys = Object.keys(BASE);
 const totalCodes = LANGS.map(([code]) => code);
 const statuses = totalCodes.map(code => {
