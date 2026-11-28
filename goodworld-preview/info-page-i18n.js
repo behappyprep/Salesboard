@@ -17,7 +17,7 @@
   const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
   while(walk.nextNode()){
    const node=walk.currentNode;
-   if(!node.parentElement||node.parentElement.closest("script,style,code,noscript,select,svg,#gw-privacy-controls"))continue;
+   if(!node.parentElement||node.parentElement.closest("script,style,code,noscript,svg,#gw-privacy-controls,#languageSelect"))continue;
    const original=(node.nodeValue||"").trim();
    if(!original||original==="goodworld"||original.length<2)continue;
    originals.push([node,node.nodeValue,original]);
