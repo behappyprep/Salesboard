@@ -1,0 +1,6 @@
+/* Language control and translation disclosure on GoodWorld information pages. */
+.gw-info-language{display:inline-flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap;margin-left:12px}
+.gw-info-language select{font:inherit;border:1px solid #ccd5d0;border-radius:8px;color:inherit;background:transparent;max-width:160px;padding:7px 8px;cursor:pointer}
+.gw-info-locale-notice{font-size:12px;opacity:.78;margin:12px 0 18px;line-height:1.5}
+.gw-info-locale-notice[hidden]{display:none}
+@media(max-width:600px){.gw-info-language select{max-width:110px}.gw-info-language{margin-left:6px}}
