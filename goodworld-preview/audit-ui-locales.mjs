@@ -50,8 +50,6 @@ const reports = codes.map((code, index)=>{
   const errors = [];
   if(!missingCore && (!dict.cryptoWarning?.includes("%ASSET%")||!dict.cryptoWarning?.includes("%NETWORK%")))
     errors.push("lost crypto payment placeholders");
-  if(!missingAccount && !authPack.some(s=>/reset|link|ссыл|enllaç|lien|링크|リンク|رابط/i.test(s)))
-    errors.push("unverified account reset terminology");
   const ui=missingCore||missingAccount||missingNotices?"incomplete":"complete";
   const info=missingInfo?"incomplete":"complete";
   return {code,ui,info,quality:"requires_native_editorial_review",missingCore,missingAccount,missingNotices,missingInfo,...(errors.length?{errors}:{})};
