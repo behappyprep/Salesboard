@@ -955,8 +955,34 @@
  function nativeLocale(){return LANGS.find(x=>x[0]===lang)?.[2]||"en-US"}
  function direction(){return ["ar","ur","yi"].includes(lang)?"rtl":"ltr"}
  function t(key){return (DICT[lang]||{})[key]||BASE[key]||key}
+ function uiDictionaryReady(code){
+  if(code==="en")return true;
+  const dict=DICT[code];
+  return !!dict&&Object.keys(BASE).every(key=>typeof dict[key]==="string"&&dict[key].trim().length>0);
+ }
+ function showMissingUiNotice(){
+  // Reader pages use English fallback for languages without a complete UI pack.
+  // Never claim that English text has been translated into the selected language.
+  if(!document.getElementById("feed")&&!document.getElementById("articleRegion"))return;
+  const missing=lang!=="en"&&!uiDictionaryReady(lang);
+  let banner=document.getElementById("gw-ui-translation-status");
+  if(!banner&&missing){
+   banner=document.createElement("p");
+   banner.id="gw-ui-translation-status";
+   banner.className="gw-ui-translation-status";
+   banner.setAttribute("role","status");
+   const header=document.querySelector("header");
+   if(header)header.insertAdjacentElement("afterend",banner);
+  }
+  if(!banner)return;
+  banner.hidden=!missing;
+  if(missing){
+   const label=LANGS.find(x=>x[0]===lang)?.[1]||lang;
+   banner.textContent="The "+label+" interface translation is not available yet. Showing English.";
+  }
+ }
  function applyStatic(){
-  document.documentElement.lang=lang;
+  document.documentElement.lang=uiDictionaryReady(lang)?lang:"en";
   document.documentElement.dir=direction();
   const selector=document.getElementById("languageSelect");
   if(selector)selector.value=lang;
@@ -964,6 +990,7 @@
   if(code)code.textContent=lang.toUpperCase();
   document.querySelectorAll("[data-gw-text]").forEach(el=>{el.textContent=t(el.dataset.gwText)});
   document.querySelectorAll("[data-gw-label]").forEach(el=>{el.setAttribute("aria-label",t(el.dataset.gwLabel))});
+  showMissingUiNotice();
  }
  async function load(){
   const requested=lang,req=++seq;
