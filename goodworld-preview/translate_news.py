@@ -8,7 +8,11 @@ from datetime import datetime, timezone
 
 ROOT=pathlib.Path(__file__).resolve().parent
 OUT=ROOT/"translations"
-TARGETS=("zh","hi","es","ar","fr","bn","pt","id","ur","ru","de","it","pl","nl","uk","ro","tr","ja","ko")
+TARGETS_CORE=("zh","hi","es","ar","fr","bn","pt","id","ur","ru","de","it","pl","nl","uk","ro","tr","ja","ko")
+# Additional site languages with a confirmed direct English-to-target Argos model.
+# Languages without a suitable model remain on explicit English fallback.
+TARGETS_ADDITIONAL=("bg","cs","da","et","fi","el","hu","ga","lv","lt","sk","sl","sv","sq","nb","az","ca","eu","gl")
+TARGETS=TARGETS_CORE+TARGETS_ADDITIONAL
 # Limit the first backfill for a new language to prevent CI timeouts. Progress is persistent.
 MAX_NEW_PER_RUN=int(os.environ.get("GOODWORLD_TRANSLATION_BATCH_SIZE","25"))
 PAGE_SIZE=250
