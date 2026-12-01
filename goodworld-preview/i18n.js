@@ -1041,7 +1041,7 @@
    const other=document.createElement("optgroup");
    other.label="Worldwide";
    for(const [code,title] of LANGS){
-    const option=document.createElement("option");option.value=code;option.textContent=title;option.lang=code;
+    const option=document.createElement("option");option.value=code;option.textContent=title+(code!=="en"&&!uiDictionaryReady(code)?" (English fallback)":"");option.lang=uiDictionaryReady(code)?code:"en";
     option.dir=code==="ar"||code==="ur"||code==="yi"?"rtl":"ltr";
     (EUROPEAN_CODES.has(code)?europe:other).appendChild(option);
    }
