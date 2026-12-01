@@ -102,18 +102,25 @@ def translate_language(language,feed):
     else:existing={}
     entries=existing.get("stories",{}) if isinstance(existing,dict) else {}
     if not isinstance(entries,dict):entries={}
+    # A translated JSON bundle is publicly readable. Never retain translations
+    # of stories that have been unpublished or withdrawn from the public feed.
+    published_ids={s["id"] for s in feed}
+    removed=len(set(entries)-published_ids)
+    entries={story_id:value for story_id,value in entries.items()
+             if story_id in published_ids}
     new=[s for s in feed if not isinstance(entries.get(s["id"]),dict)
         or entries[s["id"]].get("original_title")!=s.get("title")
         or entries[s["id"]].get("original_summary")!=s.get("summary")
         or entries[s["id"]].get("original_body")!=s.get("body")]
-    if not new:
-        print(language,": already translated",len(entries),"stories",flush=True)
+    if not new and not removed:
+        print(language,": already translated",len(entries),"published stories",flush=True)
         return 0
     pending=len(new)
     if MAX_NEW_PER_RUN>0:
         new=new[:MAX_NEW_PER_RUN]
-    print(language,": pending",pending,"processing",len(new),"this run",flush=True)
-    model=ensure_translation(language)
+    print(language,": pending",pending,"processing",len(new),
+          "removed unpublished",removed,flush=True)
+    model=ensure_translation(language) if new else None
     count=0
     for s in new:
         try:
