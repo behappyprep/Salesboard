@@ -1,9 +1,7 @@
 name: GoodWorld multilingual news translations
 
 on:
-  schedule:
-    # Non-zero minute avoids GitHub Actions congestion at the top of the hour.
-    - cron: "37 3 * * *"
+  # Manual recovery path only; the parallel hourly workflow owns scheduling.
   workflow_dispatch:
 
 permissions:
