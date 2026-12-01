@@ -356,9 +356,11 @@ function preRenderedFeed(allRows,photos,lang,translations){
   '<div class="stories-grid">'+cards+'</div></div>';
 }
 function replaceFeedContent(html,rendered){
- const exact='<section class="feed" id="feed" aria-label="Good news feed"></section>';
- if(!html.includes(exact))throw new Error("GoodWorld feed placeholder changed; refusing SEO build");
- return html.replace(exact,'<section class="feed" id="feed" aria-label="Good news feed">'+rendered+'</section>');
+ // Preserve accessible and translated attributes on the blank feed section.
+ // Still refuse to build when the expected empty feed placeholder is absent.
+ const emptyFeed=/(<section\b(?=[^>]*\bid="feed")(?=[^>]*\bclass="[^"]*\bfeed\b)[^>]*>)(\s*)(<\/section>)/i;
+ if(!emptyFeed.test(html))throw new Error("GoodWorld feed placeholder changed; refusing SEO build");
+ return html.replace(emptyFeed,(_whole,opening,_whitespace,closing)=>opening+rendered+closing);
 }
 async function writeSearchLandingPages(rows,photos){
  const primary=path.join(OUT,"index.html");
