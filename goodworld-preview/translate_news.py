@@ -8,7 +8,9 @@ from datetime import datetime, timezone
 
 ROOT=pathlib.Path(__file__).resolve().parent
 OUT=ROOT/"translations"
-TARGETS=("zh","hi","es","ar","fr","bn","pt","id","ur","ru")
+TARGETS=("zh","hi","es","ar","fr","bn","pt","id","ur","ru","de","it","pl","nl","uk","ro","tr","ja","ko")
+# Limit the first backfill for a new language to prevent CI timeouts. Progress is persistent.
+MAX_NEW_PER_RUN=int(os.environ.get("GOODWORLD_TRANSLATION_BATCH_SIZE","25"))
 PAGE_SIZE=250
 
 def get_public_feed():
@@ -107,6 +109,10 @@ def translate_language(language,feed):
     if not new:
         print(language,": already translated",len(entries),"stories",flush=True)
         return 0
+    pending=len(new)
+    if MAX_NEW_PER_RUN>0:
+        new=new[:MAX_NEW_PER_RUN]
+    print(language,": pending",pending,"processing",len(new),"this run",flush=True)
     model=ensure_translation(language)
     count=0
     for s in new:
