@@ -71,7 +71,12 @@ jobs:
           pattern: news-*
           path: goodworld-preview/translations
           merge-multiple: true
-      - name: Commit completed translations
+      - name: Audit the full published archive
+        # The audit is informational during initial backfills, and its result is
+        # committed with the translations for independent coverage monitoring.
+        continue-on-error: true
+        run: python goodworld-preview/audit_news_translations.py
+      - name: Commit completed translations and health snapshot
         run: |
           if [ -z "$(ls -A goodworld-preview/translations 2>/dev/null)" ]; then
             echo "No completed language files to publish"
@@ -80,6 +85,9 @@ jobs:
           git config user.name "goodworld-translation-bot"
           git config user.email "actions@users.noreply.github.com"
           git add goodworld-preview/translations/
+          if [ -f goodworld-preview/translation-health.json ]; then
+            git add goodworld-preview/translation-health.json
+          fi
           if git diff --cached --quiet; then
             echo "Translations already current"
           else
