@@ -41,6 +41,10 @@ jobs:
       - name: Install Argos Translate
         run: python -m pip install -r goodworld-preview/translation-requirements.txt
       - name: Translate verified public news
+        # A fresh locale can backfill the entire existing archive in one run.
+        # Subsequent runs translate only changed/new source stories.
+        env:
+          GOODWORLD_TRANSLATION_BATCH_SIZE: "150"
         run: python goodworld-preview/translate_news.py ${{ matrix.language }}
       - name: Upload translated news
         uses: actions/upload-artifact@v4
