@@ -1,7 +1,7 @@
 "use strict";
 /* GoodWorld informational-page translations.
  * English original is always the fallback and legal reference.
- * Translation JSON is a reviewed artifact, never fetched from third parties in the reader.
+ * Translation JSON includes machine-generated drafts and is not proof of native review. The reader loads only bundled, site-owned files.
  */
 (function(){
  const fileVersion="gw-info-20261128-2";
