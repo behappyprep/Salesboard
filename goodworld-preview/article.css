@@ -185,3 +185,5 @@ a:hover{color:#174B88}
 .article-hero figcaption{line-height:1.65;color:#555}
 
 .gw-topic-nav{display:flex;flex-wrap:wrap;gap:8px 14px;padding:14px 0;margin:12px 0 20px;border-top:1px solid #ddd}.gw-topic-nav a{color:#454545;font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px}.feed-footer .gw-topic-nav{width:100%;flex-basis:100%}.eyebrow a{color:inherit}
+
+.article-byline{font-size:13px;line-height:1.55;color:#555;margin:12px 0 20px}.article-byline a{color:inherit;text-decoration:underline;text-underline-offset:3px}

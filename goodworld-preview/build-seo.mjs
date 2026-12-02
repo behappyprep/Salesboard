@@ -4,7 +4,7 @@
 // The hourly automatic RSS feed stays separate: short auto-briefs are not SEO articles.
 import fs from "node:fs/promises";
 import path from "node:path";
-import {buildPhotoVariants,photoAttrs} from "./optimize-photos.mjs";
+import {buildPhotoVariants,photoAttrs,editorialPreview} from "./optimize-photos.mjs";
 import {buildLocalized,localizedPath,alternates,languageLinks} from "./localized-seo.mjs";
 import {EXTRA_SEO,hreflangCode} from "./seo-locales-extra.mjs";
 import {buildTopics,navHtml,TOPICS,topicPath} from "./category-seo.mjs";
@@ -210,16 +210,17 @@ function articleHtml(s,other){
   const url=seoUrl(s),pub=iso(s.published_at);
   const photo=!!(s.image_url&&s.image_credit&&s.image_credit_url&&s.image_alt_text);
   const socialPhoto=photo&&s.image_kind!=="illustration";
+  const preview=socialPhoto?editorialPreview(s.image_url):null;
   const ld={
    "@context":"https://schema.org","@type":"NewsArticle",
-   headline:s.title,description:s.summary,datePublished:pub,dateModified:pub,
+   headline:s.title,description:s.summary,datePublished:pub,
    inLanguage:"en",isAccessibleForFree:true,isBasedOn:s.source_url,
    mainEntityOfPage:{"@type":"WebPage","@id":url},
-   author:{"@type":"Organization",name:"GoodWorld Editorial",url:SITE},
+   author:{"@type":"Organization",name:"GoodWorld Editorial",url:SITE+"/about.html"},
    publisher:{"@type":"Organization",name:"GoodWorld",url:SITE},
    citation:s.source_url,articleSection:s.category,
    isPartOf:{"@type":"WebSite",name:"GoodWorld",url:SITE},
-   ...(socialPhoto?{image:[s.image_url]}:{})
+   ...(preview?{image:[preview.url]}:{})
   };
   const safeLd=JSON.stringify(ld).replace(/</g,"\\u003c");
   const paragraphs=s.body.trim().split(/\n\s*\n/g).map(p=>"<p>"+esc(p)+"</p>").join("\n");
@@ -238,7 +239,8 @@ function articleHtml(s,other){
     '<meta property="og:description" content="'+esc(s.summary)+'">'+
     '<meta property="og:url" content="'+esc(url)+'">'+
     '<meta property="article:published_time" content="'+esc(pub)+'">'+
-    (socialPhoto?'<meta property="og:image" content="'+esc(s.image_url)+'">'+
+    (preview?'<meta property="og:image" content="'+esc(preview.url)+'">'+
+      (preview.width?'<meta property="og:image:width" content="'+preview.width+'">':'')+
       '<meta property="og:image:alt" content="'+esc(s.image_alt_text)+'">':'')+
     '<meta name="twitter:card" content="'+(socialPhoto?'summary_large_image':'summary')+'">'+
     '<link rel="icon" type="image/svg+xml" href="/favicon-globe.svg">'+
@@ -251,6 +253,7 @@ function articleHtml(s,other){
     '<main class="article-wrap"><p class="eyebrow">'+(TOPICS[s.category]?'<a href="'+topicPath("en",s.category)+'">'+esc(s.category)+'</a>':esc(s.category))+
     ' <span class="dot">·</span><time datetime="'+esc(pub)+'">'+esc(formatDate(s.published_at))+'</time></p>'+
     '<article class="article"><h1>'+esc(s.title)+'</h1>'+
+    '<p class="article-byline"><a href="/about.html" rel="author">GoodWorld Editorial</a> · <a href="/editorial-policy.html">Editorial summary</a> · <a href="/contact.html">Corrections</a></p>'+
     '<p class="intro">'+esc(s.summary)+'</p>'+
     (photo?'<figure class="article-hero"><img '+photoAttrs(s.image_url)+' alt="'+esc(s.image_alt_text)+'" loading="eager" decoding="async" referrerpolicy="no-referrer">'+
      '<figcaption>'+(s.image_kind==="illustration"?(/^AI-generated /i.test(s.image_alt_text||'')?'AI-generated editorial illustration, not a photograph of the reported event. ':'Editorial illustration, not a photograph of the reported event. '):s.image_kind==="representative"?
@@ -745,7 +748,7 @@ async function main(){
   }catch(error){
     if(error?.code!=="ENOENT")throw new Error("Cannot read existing SEO manifest safely");
   }
-  const localized=await buildLocalized(OUT,stories,{categories:CATEGORY_LABELS,illustrations:ILLUSTRATION_LABELS,feedLabels:FEED_LABELS,photoAttrs});
+  const localized=await buildLocalized(OUT,stories,{categories:CATEGORY_LABELS,illustrations:ILLUSTRATION_LABELS,feedLabels:FEED_LABELS,photoAttrs,editorialPreview});
   localizedArticles=localized.bySlug;
   const topics=await buildTopics(OUT,stories,localized,{locales:LOCALIZED,categories:CATEGORY_LABELS,photoAttrs,feedLabels:FEED_LABELS,illustrations:ILLUSTRATION_LABELS});
   topicNavigation=topics.nav;archiveLangs=topics.archiveLangs;
@@ -773,6 +776,9 @@ async function main(){
   console.log("GoodWorld SEO built: "+stories.length+" editorial pages, "+locales.length+" localized homepages, source-linked RSS and sitemap ("+(stories.length+5+locales.length+localized.paths.length+topics.paths.length)+" URLs)");
   console.log("GoodWorld social preview pages created: "+socialPages+" (noindex, unique article Open Graph metadata).");
   console.log("Excluded "+(rows.length-stories.length)+" public entries with insufficient editorial content or automatic RSS briefs.");
+  const newsReady=stories.filter(s=>{const age=Date.now()-Date.parse(s.published_at);return age>=0&&age<=48*60*60*1000});
+  const largePreview=s=>s.image_url&&s.image_kind!=="illustration"&&editorialPreview(s.image_url).width>=1200;
+  console.log("GoodWorld news readiness: "+JSON.stringify({editorialArticles:stories.length,newsSitemapArticles:newsReady.length,verifiedLargePreviews:stories.filter(largePreview).length,freshLargePreviews:newsReady.filter(largePreview).length,localizedArticles:localized.paths.length}));
   console.log("Google News sitemap contains only editorially eligible articles dated within the last 48 hours.");
 }
 main().catch(error=>{console.error("GoodWorld SEO build failed:",error instanceof Error?error.message:"Unknown error");process.exitCode=1});

@@ -16,6 +16,11 @@ function attrs(url,esc,usage,v){
  return 'src="'+esc(v[0].url)+'" srcset="'+esc(v.map(x=>x.url+" "+x.width+"w").join(", "))+'" sizes="'+(hints[usage]||hints.article)+'"';
 }
 export function photoAttrs(url,usage="article"){return attrs(url,escape,usage,variants[url]);}
+// Prefer a verified, locally served preview at least 1200px wide; no upscaling.
+export function editorialPreview(url){
+ const large=variants[url]?.filter(v=>v.width>=1200).at(-1);
+ return large?{url:"https://www.goodworld.news"+large.url,width:large.width}:{url,width:null};
+}
 function safe(value){
  const u=new URL(value);
  if(u.protocol!=="https:"||u.port||u.username||u.password||!hosts.has(u.hostname))throw Error("unapproved host");
