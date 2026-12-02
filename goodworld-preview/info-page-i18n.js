@@ -32,10 +32,8 @@
   }
  }
  function maps(lang){
-  const all=window.GW_I18N?.LANGS||[];
-  const index=all.findIndex(x=>x[0]===lang);
-  if(index<0)return Promise.resolve({});
-  const shard=String(Math.floor(index/8)+1).padStart(2,"0");
+  const shard=window.GW_I18N?.INFO_SHARD_BY_LOCALE?.[lang];
+  if(!shard)return Promise.resolve({});
   if(cache.has(shard))return cache.get(shard);
   const url="/info-page-translations-"+shard+".json?v="+fileVersion;
   const promise=fetch(url,{cache:"no-cache"}).then(async r=>{
