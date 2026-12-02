@@ -7,7 +7,8 @@ import path from "node:path";
 import {buildPhotoVariants,photoAttrs} from "./optimize-photos.mjs";
 import {buildLocalized,localizedPath,alternates,languageLinks} from "./localized-seo.mjs";
 import {EXTRA_SEO,hreflangCode} from "./seo-locales-extra.mjs";
-let localizedArticles=new Map();
+import {buildTopics,navHtml,TOPICS,topicPath} from "./category-seo.mjs";
+let localizedArticles=new Map(),topicNavigation={},archiveLangs=[];
 
 const OUT=path.resolve(process.env.GOODWORLD_OUTPUT_DIR||"goodworld-preview");
 const STORIES_DIR=path.join(OUT,"stories");
@@ -222,7 +223,7 @@ function articleHtml(s,other){
   };
   const safeLd=JSON.stringify(ld).replace(/</g,"\\u003c");
   const paragraphs=s.body.trim().split(/\n\s*\n/g).map(p=>"<p>"+esc(p)+"</p>").join("\n");
-  const related=other.filter(x=>x.slug!==s.slug).slice(0,2).map(x=>
+  const related=other.filter(x=>x.slug!==s.slug).sort((a,b)=>Number(b.category===s.category)-Number(a.category===s.category)).slice(0,4).map(x=>
     '<a class="related-card" href="/stories/'+encodeURIComponent(x.slug)+'.html">'+
     esc(x.title)+'<span>Read brief ↗</span></a>').join("");
   return '<!doctype html><html lang="en"><head>'+
@@ -247,7 +248,7 @@ function articleHtml(s,other){
     '<script type="application/ld+json">'+safeLd+'</script></head><body>'+
     '<header class="site-head"><a class="brand" href="/"><span>goodworld</span></a>'+
     '<a class="head-link" href="/stories/">All stories ↗</a></header>'+
-    '<main class="article-wrap"><p class="eyebrow">'+esc(s.category)+
+    '<main class="article-wrap"><p class="eyebrow">'+(TOPICS[s.category]?'<a href="'+topicPath("en",s.category)+'">'+esc(s.category)+'</a>':esc(s.category))+
     ' <span class="dot">·</span><time datetime="'+esc(pub)+'">'+esc(formatDate(s.published_at))+'</time></p>'+
     '<article class="article"><h1>'+esc(s.title)+'</h1>'+
     '<p class="intro">'+esc(s.summary)+'</p>'+
@@ -283,7 +284,7 @@ function archiveHtml(stories){
     '<meta name="robots" content="index,follow,max-image-preview:large">'+
     '<title>Good news stories | GoodWorld</title>'+
     '<meta name="description" content="Browse original, source-linked GoodWorld positive news briefs about nature, animals, community kindness and real progress.">'+
-    '<link rel="canonical" href="'+SITE+'/stories/">'+
+    '<link rel="canonical" href="'+SITE+'/stories/">'+archiveLangs.map(l=>'<link rel="alternate" hreflang="'+hreflangCode(l)+'" href="'+SITE+(l==="en"?"/stories/":"/"+l+"/stories/")+'">').join("")+'<link rel="alternate" hreflang="x-default" href="'+SITE+'/stories/">'+
     '<meta property="og:type" content="website"><meta property="og:site_name" content="GoodWorld">'+
     '<meta property="og:title" content="Good news stories | GoodWorld">'+
     '<meta property="og:url" content="'+SITE+'/stories/">'+
@@ -298,7 +299,7 @@ function archiveHtml(stories){
     '<p class="archive-intro">'+(stories.length
       ? 'Original, source-linked positive news briefs from around the world. For the latest hourly updates, visit our <a href="/">live news feed</a>.'
       : 'Our editorial library is being reviewed for source permissions and publishing rights. We will add independently reported or properly licensed positive stories when they are ready.')+'</p>'+
-    '<section class="archive-grid" aria-label="Browse GoodWorld news stories">'+cards+'</section>'+
+    navHtml(topicNavigation.en)+'<section class="archive-grid" aria-label="Browse GoodWorld news stories">'+cards+'</section>'+
     '<p class="bottom-home"><a href="/">← Back to the live GoodWorld feed</a></p></main>'+
     '<footer class="site-footer">GoodWorld · Free positive news for everyone. · <a href="/privacy.html">Privacy &amp; analytics</a></footer>'+
     '<script src="/archive.js" defer></script></body></html>\n';
@@ -346,7 +347,7 @@ function preRenderedFeed(allRows,photos,lang,translations){
     '" decoding="async" referrerpolicy="no-referrer"'+(i===0?' fetchpriority="high"':'')+'>'+
     (illustration?'<span class="representative-label">'+esc((ILLUSTRATION_LABELS[lang]||ILLUSTRATION_LABELS.en)+(/^AI-generated /i.test(imageMeta.alt_text||'')?' · AI':''))+'</span>':representative?'<span class="representative-label">'+esc((FEED_LABELS[lang]||FEED_LABELS.en).representative)+'</span>':"")+
     '</a></div>':"")+
-   '<div class="story-content"><div class="story-kicker"><span class="story-category">'+esc(translations?.category_labels?.[s.category]||s.category)+
+   '<div class="story-content"><div class="story-kicker"><span class="story-category">'+esc(CATEGORY_LABELS[lang]?.[s.category]||translations?.category_labels?.[s.category]||s.category)+
    '</span>'+newsTime+'</div><h2 class="story-title"><a href="'+esc(readerPath)+'">'+esc(heading)+
    '</a></h2><p class="story-desc">'+esc(body)+'</p>'+
    '<div class="story-bottom"><a class="reader-link story-read-link" href="'+esc(readerPath)+'">'+esc((FEED_LABELS[lang]||FEED_LABELS.en).read)+' ↗</a></div>'+
@@ -361,7 +362,7 @@ function preRenderedFeed(allRows,photos,lang,translations){
  }).join("\n");
  return '<div class="feed-shell" data-goodworld-server-rendered="1">'+
   '<div class="feed-heading"><h1>'+esc(title)+'</h1><p>'+esc(summary)+'</p></div>'+
-  '<div class="stories-grid">'+cards+'</div></div>';
+  '<div class="stories-grid">'+cards+'</div>'+navHtml(topicNavigation[lang])+'</div>';
 }
 function replaceFeedContent(html,rendered){
  // Preserve accessible and translated attributes on the blank feed section.
@@ -746,6 +747,8 @@ async function main(){
   }
   const localized=await buildLocalized(OUT,stories,{categories:CATEGORY_LABELS,illustrations:ILLUSTRATION_LABELS,feedLabels:FEED_LABELS,photoAttrs});
   localizedArticles=localized.bySlug;
+  const topics=await buildTopics(OUT,stories,localized,{locales:LOCALIZED,categories:CATEGORY_LABELS,photoAttrs,feedLabels:FEED_LABELS,illustrations:ILLUSTRATION_LABELS});
+  topicNavigation=topics.nav;archiveLangs=topics.archiveLangs;
   await fs.mkdir(STORIES_DIR,{recursive:true});
   for(const s of stories){
     const related=stories.filter(x=>x.slug!==s.slug);
@@ -762,12 +765,12 @@ async function main(){
   const locales=await writeSearchLandingPages(visibleRows,photos);
   const latest=visibleRows.filter(s=>s.status==="published"&&s.published_at)
     .sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at))[0];
-  await fs.writeFile(path.join(OUT,"sitemap.xml"),sitemapXml(stories,locales,latest?.published_at,localized.paths),"utf8");
+  await fs.writeFile(path.join(OUT,"sitemap.xml"),sitemapXml(stories,locales,latest?.published_at,[...localized.paths,...topics.paths]),"utf8");
   await fs.writeFile(path.join(OUT,"news-sitemap.xml"),googleNewsSitemapXml(stories),"utf8");
   await fs.writeFile(path.join(OUT,"feed.xml"),buildRssFeed(visibleRows),"utf8");
   const socialPages=await writeSocialPreviews(rows,photos);
   await fs.writeFile(manifestPath,JSON.stringify(stories.map(s=>s.slug),null,2)+"\n","utf8");
-  console.log("GoodWorld SEO built: "+stories.length+" editorial pages, "+locales.length+" localized homepages, source-linked RSS and sitemap ("+(stories.length+5+locales.length+localized.paths.length)+" URLs)");
+  console.log("GoodWorld SEO built: "+stories.length+" editorial pages, "+locales.length+" localized homepages, source-linked RSS and sitemap ("+(stories.length+5+locales.length+localized.paths.length+topics.paths.length)+" URLs)");
   console.log("GoodWorld social preview pages created: "+socialPages+" (noindex, unique article Open Graph metadata).");
   console.log("Excluded "+(rows.length-stories.length)+" public entries with insufficient editorial content or automatic RSS briefs.");
   console.log("Google News sitemap contains only editorially eligible articles dated within the last 48 hours.");

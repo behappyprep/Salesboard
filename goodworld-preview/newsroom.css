@@ -432,3 +432,5 @@ body{text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
 .story-date,.story.is-featured.is-text .story-date,.footer-copy,.story-origin,.story-microcredits,.story-microcredits a,.header-tagline{color:#626262}
 .story-media .representative-label{color:#fff;background:rgba(0,0,0,.78);padding:3px 5px;border-radius:2px;text-shadow:none}
 .tab:not(.selected){color:#626262}
+
+.gw-topic-nav{display:flex;flex-wrap:wrap;gap:8px 14px;padding:14px 0;margin:12px 0 20px;border-top:1px solid #ddd}.gw-topic-nav a{color:#454545;font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px}.feed-footer .gw-topic-nav{width:100%;flex-basis:100%}.eyebrow a{color:inherit}

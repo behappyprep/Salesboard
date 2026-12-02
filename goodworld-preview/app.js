@@ -148,18 +148,21 @@ function gwFeedHeading(){
  '</section>';
 }
 function gwFeedFooter(){
+ const lang=i18n?.getLang()||"en";
+ const topics=window.GW_TOPIC_NAV?.[lang]||[];
+ const topicLinks=topics.map(x=>'<a href="'+esc(x.href)+'">'+esc(x.label)+'</a>').join("");
  return '<footer class="feed-footer">'+
  '<div><div class="footer-brand">goodworld</div>'+
  '<div class="footer-copy">'+esc(tx("footer"))+'</div></div>'+
  '<nav class="footer-links" aria-label="Footer">'+
  '<a href="/privacy.html">'+esc(tx("privacy"))+'</a>'+
- '<a href="/stories/">'+esc(tx("all"))+'</a>'+
+ '<a href="'+esc(topics[0]?.href?.endsWith("/stories/")?topics[0].href:"/stories/")+'">'+esc(tx("all"))+'</a>'+
  '<a href="/about.html">'+esc(tx("about"))+'</a>'+
  '<a href="/editorial-policy.html">'+esc(tx("standards"))+'</a>'+
  '<a href="/credits.html">'+esc(tx("credits"))+'</a>'+
  '<a href="/contact.html">'+esc(tx("contact"))+'</a>'+
  '<a href="/feed.xml">RSS</a>'+
- '</nav></footer>';
+ '</nav>'+(topicLinks?'<nav class="gw-topic-nav" aria-label="GoodWorld">'+topicLinks+'</nav>':"")+'</footer>';
 }
 let gwLastRenderedMarkup="";
 // Keep an already connected hero image when hydrating the same approved story.
