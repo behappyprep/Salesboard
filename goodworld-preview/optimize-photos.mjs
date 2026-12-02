@@ -23,10 +23,35 @@ function safe(value){
  return u;
 }
 function allowed(r){return r?.image_rights_status==="allowed_auto"&&/^https:\/\//.test(r.credit_url||"")&&String(r.credit||"").trim().length>=3&&String(r.alt_text||"").trim().length>=20&&/^(CC BY(?:-SA)? [234]\.0|CC0(?: 1\.0)?|Public domain(?: \([^)]*\))?|Pexels License|NASA media usage guidelines|NOAA federal government image)$/i.test(String(r.image_license||"").trim())&&/^https:\/\//.test(r.rights_url||"");}
+// Wikimedia shares limits across upload and thumbnail hosts. Serialize and pace
+// requests, respect Retry-After; retry transient failures on later builds.
+const hostTails=new Map(),hostNext=new Map();
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function pacedFetch(u,options){
+ const group=u.hostname.endsWith(".wikimedia.org")?"wikimedia":u.hostname;
+ const previous=hostTails.get(group)||Promise.resolve();
+ let release;
+ const tail=new Promise(resolve=>{release=resolve;});
+ hostTails.set(group,tail);
+ await previous.catch(()=>{});
+ try{
+  const delay=Math.max(0,(hostNext.get(group)||0)-Date.now());
+  if(delay>30000)throw Error("source rate limited; retry on next build");
+  if(delay)await sleep(delay);
+  const response=await fetch(u,{...options,signal:AbortSignal.timeout(18000)});
+  const gap=group==="wikimedia"?900:180;
+  if(response.status===429||response.status===503){
+   const retry=response.headers.get("retry-after");
+   const parsed=retry?(Number.isFinite(Number(retry))?Number(retry)*1000:Date.parse(retry)-Date.now()):10000;
+   hostNext.set(group,Date.now()+Math.max(gap,Number.isFinite(parsed)?parsed:10000));
+  }else hostNext.set(group,Date.now()+gap);
+  return response;
+ }finally{release();if(hostTails.get(group)===tail)hostTails.delete(group);}
+}
 async function download(value){
  let u=safe(value);
  for(let i=0;i<4;i++){
-  const r=await fetch(u,{redirect:"manual",headers:{"User-Agent":"GoodWorldNews/1.0 (https://www.goodworld.news/contact.html; responsive editorial images)",Accept:"image/jpeg,image/png,image/webp"},signal:AbortSignal.timeout(18000)});
+  const r=await pacedFetch(u,{redirect:"manual",headers:{"User-Agent":"GoodWorldNews/1.0 (https://www.goodworld.news/contact.html; responsive editorial images)",Accept:"image/jpeg,image/png,image/webp"}});
   if([301,302,303,307,308].includes(r.status)){const loc=r.headers.get("location");await r.body?.cancel();if(!loc)throw Error("missing redirect");u=safe(new URL(loc,u).href);continue;}
   const mime=(r.headers.get("content-type")||"").split(";")[0].toLowerCase();
   if(!r.ok||!["image/jpeg","image/png","image/webp"].includes(mime)||Number(r.headers.get("content-length"))>max||!r.body){await r.body?.cancel();throw Error("image HTTP "+r.status+" "+mime);}
@@ -91,7 +116,7 @@ export async function buildPhotoVariants(out,rows,photos){
    const list=[];
    for(const f of files){const name=hash(f.data).slice(0,32)+"-"+f.width+".webp";await fs.writeFile(path.join(target,name),f.data);list.push({url:"/optimized-photos/"+name,width:f.width});optimizedBytes+=f.data.length;}
    if(list.length){variants[url]=list;completed++;sourceBytes+=originalSize;}
-  }catch(e){errors.push(String(e.message).slice(0,160));}
+  }catch(e){errors.push({host:new URL(url).hostname,reason:String(e.message).slice(0,160)});}
  }
  if(sharp)await Promise.all(Array.from({length:5},async()=>{while(queue.length)await one(queue.shift());}));
  const report={checked_at:new Date().toISOString(),verified:verified.size,eligible:candidates.size,skipped_by_license:verified.size-candidates.size,optimized:completed,source_bytes:sourceBytes,variant_bytes:optimizedBytes,cache_hits:cacheHits,failed:candidates.size-completed,errors:errors.slice(0,30)};
