@@ -1,9 +1,9 @@
 {
-  "checked_at": "2026-12-02T08:07:10.449062+00:00",
+  "checked_at": "2026-12-02T09:52:15.079739+00:00",
   "published_stories": 115,
-  "target_languages": 38,
+  "target_languages": 48,
   "technically_complete_languages": 38,
-  "missing_or_stale_translations": 0,
+  "missing_or_stale_translations": 811,
   "quality_notice": "Machine-translated content; this audit does not certify native-language editorial quality.",
   "languages": {
     "zh": {
@@ -309,6 +309,88 @@
       "invalid": 0,
       "withdrawn_in_file": 0,
       "complete": true
+    },
+    "hr": {
+      "translated": 0,
+      "missing": 115,
+      "stale": 0,
+      "invalid": 0,
+      "withdrawn_in_file": 0,
+      "complete": false,
+      "error": "[Errno 2] No such file or directory: '/home/runner/work/Salesboard/Salesboard/goodworld-preview/translations/hr.json'"
+    },
+    "mt": {
+      "translated": 43,
+      "missing": 72,
+      "stale": 0,
+      "invalid": 0,
+      "withdrawn_in_file": 0,
+      "complete": false
+    },
+    "be": {
+      "translated": 0,
+      "missing": 115,
+      "stale": 0,
+      "invalid": 0,
+      "withdrawn_in_file": 0,
+      "complete": false,
+      "error": "[Errno 2] No such file or directory: '/home/runner/work/Salesboard/Salesboard/goodworld-preview/translations/be.json'"
+    },
+    "bs": {
+      "translated": 56,
+      "missing": 59,
+      "stale": 0,
+      "invalid": 0,
+      "withdrawn_in_file": 0,
+      "complete": false
+    },
+    "is": {
+      "translated": 61,
+      "missing": 54,
+      "stale": 0,
+      "invalid": 0,
+      "withdrawn_in_file": 0,
+      "complete": false
+    },
+    "mk": {
+      "translated": 40,
+      "missing": 75,
+      "stale": 0,
+      "invalid": 0,
+      "withdrawn_in_file": 0,
+      "complete": false
+    },
+    "sr": {
+      "translated": 62,
+      "missing": 53,
+      "stale": 0,
+      "invalid": 0,
+      "withdrawn_in_file": 0,
+      "complete": false
+    },
+    "ka": {
+      "translated": 34,
+      "missing": 81,
+      "stale": 0,
+      "invalid": 0,
+      "withdrawn_in_file": 0,
+      "complete": false
+    },
+    "hy": {
+      "translated": 28,
+      "missing": 87,
+      "stale": 0,
+      "invalid": 0,
+      "withdrawn_in_file": 0,
+      "complete": false
+    },
+    "cnr": {
+      "translated": 15,
+      "missing": 100,
+      "stale": 0,
+      "invalid": 0,
+      "withdrawn_in_file": 0,
+      "complete": false
     }
   }
 }
