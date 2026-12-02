@@ -205,7 +205,7 @@ function renderFeed(){
   const representative=image&&meta.image_kind==="representative";
   const illustration=image&&meta.image_kind==="illustration";
   const imageMarkup=image?
-   '<div class="story-media"><a class="story-image-link" href="'+esc(titleUrl||newsLink(s))+'" aria-label="'+esc(displayTitle)+'"><img class="photo" src="'+esc(image)+'" alt="'+esc(meta.alt_text||s.title)+'" loading="'+(i===0?'eager':'lazy')+'" decoding="async" referrerpolicy="no-referrer"'+(i===0?' fetchpriority="high"':'')+'>'+
+   '<div class="story-media"><a class="story-image-link" href="'+esc(titleUrl||newsLink(s))+'" aria-label="'+esc(displayTitle)+'"><img class="photo" '+(window.GW_PHOTO_ATTRS?window.GW_PHOTO_ATTRS(image,esc,"feed"):'src="'+esc(image)+'"')+' alt="'+esc(meta.alt_text||s.title)+'" loading="'+(i===0?'eager':'lazy')+'" decoding="async" referrerpolicy="no-referrer"'+(i===0?' fetchpriority="high"':'')+'>'+
    (illustration?'<span class="representative-label">'+esc(tx("editorialIllustration")+( /^AI-generated /i.test(meta.alt_text||"")?" · AI":""))+'</span>':representative?'<span class="representative-label" title="Licensed photograph illustrating the topic, not a photo of this specific event">'+esc(tx("representative"))+'</span>':'')+
    '</a></div>'
    :'';
@@ -218,7 +218,7 @@ function renderFeed(){
    '<div class="story-content">'+
     '<div class="story-kicker"><span class="story-category">'+esc(category)+'</span>'+
     '<time class="story-date" datetime="'+esc(s.published_at)+'">'+esc(gwStoryDate(s.published_at))+'</time></div>'+
-    '<h3 class="story-title">'+storyTitle+'</h3>'+
+    '<h2 class="story-title">'+storyTitle+'</h2>'+
     '<p class="story-desc">'+esc(displaySummary)+(s.slug.startsWith("gov-")&&!/[.!?…]\\s*$/.test(displaySummary)?"…":"")+'</p>'+
     (translationPending?'<p class="translation-pending">'+esc(tx("pending"))+'</p>':'')+
    '</div></article>';
@@ -329,7 +329,7 @@ async function quietlyRefreshFeed(){
  if(previousTop&&stories[0]?.id!==previousTop)showToast(ui("Fresh good news just arrived ✳"));
 }
 window.addEventListener("goodworld:language-changed",()=>{if(currentPage==="feed")renderFeed();else if(currentPage!=="reset-password")showPage(currentPage)});
-window.addEventListener("goodworld:translations-loaded",()=>{if(currentPage==="feed")renderFeed()});
+window.addEventListener("goodworld:translations-loaded",()=>{if(currentPage==="feed"&&i18n?.getLang()!=="en")renderFeed()});
 setInterval(quietlyRefreshFeed,10*60*1000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)quietlyRefreshFeed()});
 function showModal(title,body,buttonLabel="Got it"){

@@ -117,7 +117,7 @@
   document.title=title+" | GoodWorld";
 
   const photo=rights&&safe(rights.image_url)?
-   '<figure class="article-hero reader-hero"><img class="reader-photo" loading="eager" decoding="async" referrerpolicy="no-referrer" src="'+escape(safe(rights.image_url))+'" alt="'+escape(rights.alt_text)+'">'+
+   '<figure class="article-hero reader-hero"><img class="reader-photo" loading="eager" decoding="async" referrerpolicy="no-referrer" fetchpriority="high" '+(window.GW_PHOTO_ATTRS?window.GW_PHOTO_ATTRS(safe(rights.image_url),escape,"article"):'src="'+escape(safe(rights.image_url))+'"')+' alt="'+escape(rights.alt_text)+'">'+
    '<figcaption class="reader-image-credit">'+
    (rights.image_kind==="illustration"?escape(tx("editorialIllustration")+( /^AI-generated /i.test(rights.alt_text||"")?" · AI":""))+" · ":rights.image_kind==="representative"?escape(tx("representative"))+" · ":"")+
    '<a href="'+escape(safe(rights.credit_url))+'" rel="noopener noreferrer" target="_blank">'+escape(rights.credit)+'</a>'+

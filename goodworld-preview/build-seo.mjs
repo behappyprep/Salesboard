@@ -4,6 +4,7 @@
 // The hourly automatic RSS feed stays separate: short auto-briefs are not SEO articles.
 import fs from "node:fs/promises";
 import path from "node:path";
+import {buildPhotoVariants,photoAttrs} from "./optimize-photos.mjs";
 
 const OUT=path.resolve(process.env.GOODWORLD_OUTPUT_DIR||"goodworld-preview");
 const STORIES_DIR=path.join(OUT,"stories");
@@ -240,15 +241,14 @@ function articleHtml(s,other){
     ' <span class="dot">·</span><time datetime="'+esc(pub)+'">'+esc(formatDate(s.published_at))+'</time></p>'+
     '<article class="article"><h1>'+esc(s.title)+'</h1>'+
     '<p class="intro">'+esc(s.summary)+'</p>'+
-    (photo?'<figure class="article-hero"><img src="'+esc(s.image_url)+
-     '" alt="'+esc(s.image_alt_text)+'" loading="eager" decoding="async" referrerpolicy="no-referrer">'+
+    (photo?'<figure class="article-hero"><img '+photoAttrs(s.image_url)+' alt="'+esc(s.image_alt_text)+'" loading="eager" decoding="async" referrerpolicy="no-referrer">'+
      '<figcaption>'+(s.image_kind==="illustration"?(/^AI-generated /i.test(s.image_alt_text||'')?'AI-generated editorial illustration, not a photograph of the reported event. ':'Editorial illustration, not a photograph of the reported event. '):s.image_kind==="representative"?
       'Representative photo, not a photograph of the reported event. ':'Official source photo. ')+
      '<a href="'+esc(s.image_credit_url)+
      '" target="_blank" rel="noopener noreferrer">'+(s.image_kind==="illustration"?"Credit: ":"Photo: ")+esc(s.image_credit)+'</a>'+
      (s.image_rights_url? ' · <a href="'+esc(s.image_rights_url)+
      '" target="_blank" rel="noopener noreferrer">'+esc(s.image_license||"Image license")+'</a>':'')+
-     ' · Cropped to fit layout</figcaption></figure>':'')+
+     ' · Resized/compressed for web where available; cropped to fit layout</figcaption></figure>':'')+
     '<div class="article-body">'+paragraphs+'</div>'+
     '<div class="reader-actions" aria-label="Story actions" data-story-slug="'+esc(s.slug)+'"><button class="reader-action" type="button" data-article-like aria-pressed="false"><span class="action-heart" aria-hidden="true">♡</span><span data-like-label>Like</span><span class="reader-action-count" data-like-count></span></button><button class="reader-action" type="button" data-article-share><span aria-hidden="true">↗</span> Share</button></div>'+
     '<div class="source-block"><p class="source-label">Original reporting</p>'+
@@ -263,8 +263,7 @@ function articleHtml(s,other){
 }
 function archiveHtml(stories){
   const cards=stories.map(s=>'<a class="archive-card" href="/stories/'+encodeURIComponent(s.slug)+'.html">'+
-    (s.image_url&&s.image_credit?'<img class="archive-thumb" src="'+esc(s.image_url)+
-     '" alt="'+esc(s.image_alt_text)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer">'+
+    (s.image_url&&s.image_credit?'<img class="archive-thumb" '+photoAttrs(s.image_url,"thumb")+' alt="'+esc(s.image_alt_text)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer">'+
      (s.image_kind==="illustration"?'<span class="archive-photo-note">'+(/^AI-generated /i.test(s.image_alt_text||'')?'AI-generated editorial illustration':'Editorial illustration')+'</span>':s.image_kind==="representative"?'<span class="archive-photo-note">Representative photo</span>':''):'')+
     '<span class="category">'+esc(s.category)+'</span><strong>'+esc(s.title)+'</strong>'+
     '<time datetime="'+esc(iso(s.published_at))+'">'+esc(formatDate(s.published_at))+'</time></a>').join("\n");
@@ -313,7 +312,7 @@ function preRenderedFeed(allRows,photos,lang,translations){
    if(lang==="en")return true;
    const t=translations?.stories?.[x.id];
    return !!(t&&t.original_title===x.title&&t.original_summary===x.summary&&t.original_body===x.body);
-  }).sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at)).slice(0,24);
+  }).slice(0,24);
  const cards=readable.map((s,i)=>{
   const translation=translations?.stories?.[s.id];
   const matched=translation&&translation.original_title===s.title&&
@@ -333,8 +332,7 @@ function preRenderedFeed(allRows,photos,lang,translations){
   const newsTime=Number.isFinite(Date.parse(s.published_at))?
     '<time class="story-date" datetime="'+esc(iso(s.published_at))+'">'+esc(dateOnly(s.published_at))+'</time>':"";
   return '<article class="story'+(i===0?' is-featured':'')+(image?' has-photo':' is-text')+'">'+
-   (image?'<div class="story-media"><img class="photo" src="'+esc(image)+
-    '" alt="'+esc(imageMeta.alt_text||heading)+'" loading="'+(i===0?'eager':'lazy')+
+   (image?'<div class="story-media"><img class="photo" '+photoAttrs(image,"feed")+' alt="'+esc(imageMeta.alt_text||heading)+'" loading="'+(i===0?'eager':'lazy')+
     '" decoding="async" referrerpolicy="no-referrer"'+(i===0?' fetchpriority="high"':'')+'>'+
     (illustration?'<span class="representative-label">'+esc((ILLUSTRATION_LABELS[lang]||ILLUSTRATION_LABELS.en)+(/^AI-generated /i.test(imageMeta.alt_text||'')?' · AI':''))+'</span>':representative?'<span class="representative-label">'+esc((FEED_LABELS[lang]||FEED_LABELS.en).representative)+'</span>':"")+
     '</div>':"")+
@@ -376,11 +374,7 @@ async function writeSearchLandingPages(rows,photos){
  const langs=[...translations.keys()];
  const alternates=pageAlternates(langs);
  const mainFeed=preRenderedFeed(rows,photos,"en",null);
- const hero=rows.filter(s=>s.status==="published"&&s.image_url&&
-   photos.get(s.id)?.image_url===s.image_url)
-  .sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at))[0];
- const heroPreload=hero?'<link rel="preload" as="image" href="'+esc(hero.image_url)+
-   '" referrerpolicy="no-referrer" fetchpriority="high">':"";
+ const heroPreload=""; // Eager first image in server HTML; never preload a mismatched original.
  base=replaceFeedContent(base,mainFeed);
  base=base.replace("</head>",heroPreload+alternates+
   '<meta name="robots" content="index,follow,max-image-preview:large">'+
@@ -475,8 +469,7 @@ async function writeSocialPreviews(rows,photos){
   const body=s.slug.startsWith("gov-")?"":String(s.body||"").split(/\n\s*\n/g).filter(Boolean)
    .map(p=>"<p>"+esc(p)+"</p>").join("");
   const media=verified?
-   '<figure class="article-hero"><img class="reader-photo" src="'+esc(s.image_url)+
-   '" alt="'+esc(checked.alt_text||s.title)+'" loading="eager" referrerpolicy="no-referrer">'+
+   '<figure class="article-hero"><img class="reader-photo" '+photoAttrs(s.image_url)+' alt="'+esc(checked.alt_text||s.title)+'" loading="eager" referrerpolicy="no-referrer">'+
    '<figcaption class="reader-image-credit">'+
    (checked.image_kind==="illustration"?(/^AI-generated /i.test(checked.alt_text||"")?"AI-generated editorial illustration · ":"Editorial illustration · "):checked.image_kind==="representative"?"Representative photo · ":"")+
    '<a href="'+esc(checked.credit_url)+'" rel="noopener noreferrer" target="_blank">'+esc(checked.credit)+'</a> · '+
@@ -586,7 +579,8 @@ async function fetchPublished(){
 async function fetchPhotoRights(){
   if(process.env.GOODWORLD_SEO_FIXTURE)return new Map();
   const url=new URL(PHOTO_API);
-  url.searchParams.set("select","story_id,image_url,credit,credit_url,alt_text,rights_url,image_license,image_kind");
+  url.searchParams.set("select","story_id,image_url,credit,credit_url,alt_text,rights_url,image_license,image_kind,image_rights_status");
+  url.searchParams.set("image_rights_status","eq.allowed_auto");
   url.searchParams.set("limit","2000");
   const res=await fetch(url,{
    headers:{"apikey":PUBLIC_KEY,"Accept":"application/json"},
@@ -673,8 +667,10 @@ async function main(){
   const rows=await fetchPublished();
   await applyEditorialOverrides(rows);
   const curatedIds=await fetchCuratedIds();
-  const visibleRows=curatedIds?rows.filter(row=>curatedIds.has(row.id)):rows;
+  const byId=new Map(rows.map(row=>[row.id,row]));
+  const visibleRows=curatedIds?[...curatedIds].map(id=>byId.get(id)).filter(Boolean):rows;
   const photos=await fetchPhotoRights();
+  await buildPhotoVariants(OUT,rows,photos);
   const stories=rows.filter(eligible).map(story=>{
    const checked=photos.get(story.id);
    const verified=checked && checked.image_url===story.image_url &&
