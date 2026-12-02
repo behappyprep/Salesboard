@@ -734,11 +734,11 @@
       ]
     }
   },
-  "checked_at": "2026-12-02T14:18:06.481339+00:00",
+  "checked_at": "2026-12-02T17:03:30.701420+00:00",
   "published_stories": 122,
   "target_languages": 48,
   "technically_complete_languages": 38,
-  "missing_or_stale_translations": 881,
+  "missing_or_stale_translations": 487,
   "quality_notice": "Machine-translated content; this audit does not certify native-language editorial quality.",
   "languages": {
     "zh": {
@@ -1046,48 +1046,22 @@
       "complete": true
     },
     "hr": {
-      "translated": 0,
-      "missing": 122,
+      "translated": 57,
+      "missing": 65,
       "stale": 0,
       "invalid": 0,
       "withdrawn_in_file": 0,
-      "complete": false,
-      "error": "[Errno 2] No such file or directory: '/home/runner/work/Salesboard/Salesboard/goodworld-preview/translations/hr.json'"
+      "complete": false
     },
     "mt": {
-      "translated": 43,
-      "missing": 79,
+      "translated": 58,
+      "missing": 64,
       "stale": 0,
       "invalid": 0,
       "withdrawn_in_file": 0,
       "complete": false
     },
     "be": {
-      "translated": 0,
-      "missing": 122,
-      "stale": 0,
-      "invalid": 0,
-      "withdrawn_in_file": 0,
-      "complete": false,
-      "error": "[Errno 2] No such file or directory: '/home/runner/work/Salesboard/Salesboard/goodworld-preview/translations/be.json'"
-    },
-    "bs": {
-      "translated": 56,
-      "missing": 66,
-      "stale": 0,
-      "invalid": 0,
-      "withdrawn_in_file": 0,
-      "complete": false
-    },
-    "is": {
-      "translated": 61,
-      "missing": 61,
-      "stale": 0,
-      "invalid": 0,
-      "withdrawn_in_file": 0,
-      "complete": false
-    },
-    "mk": {
       "translated": 40,
       "missing": 82,
       "stale": 0,
@@ -1095,33 +1069,57 @@
       "withdrawn_in_file": 0,
       "complete": false
     },
+    "bs": {
+      "translated": 120,
+      "missing": 2,
+      "stale": 0,
+      "invalid": 0,
+      "withdrawn_in_file": 0,
+      "complete": false
+    },
+    "is": {
+      "translated": 104,
+      "missing": 18,
+      "stale": 0,
+      "invalid": 0,
+      "withdrawn_in_file": 0,
+      "complete": false
+    },
+    "mk": {
+      "translated": 79,
+      "missing": 43,
+      "stale": 0,
+      "invalid": 0,
+      "withdrawn_in_file": 0,
+      "complete": false
+    },
     "sr": {
-      "translated": 62,
-      "missing": 60,
+      "translated": 103,
+      "missing": 19,
       "stale": 0,
       "invalid": 0,
       "withdrawn_in_file": 0,
       "complete": false
     },
     "ka": {
-      "translated": 34,
-      "missing": 88,
+      "translated": 64,
+      "missing": 58,
       "stale": 0,
       "invalid": 0,
       "withdrawn_in_file": 0,
       "complete": false
     },
     "hy": {
-      "translated": 28,
-      "missing": 94,
+      "translated": 73,
+      "missing": 49,
       "stale": 0,
       "invalid": 0,
       "withdrawn_in_file": 0,
       "complete": false
     },
     "cnr": {
-      "translated": 15,
-      "missing": 107,
+      "translated": 35,
+      "missing": 87,
       "stale": 0,
       "invalid": 0,
       "withdrawn_in_file": 0,
