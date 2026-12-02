@@ -13,7 +13,7 @@ permissions:
   contents: write
 # Avoid two translation publishers pushing to goodworld-preview simultaneously.
 concurrency:
-  group: goodworld-hourly-translations
+  group: goodworld-translation-additional
   cancel-in-progress: false
 jobs:
   translate:
@@ -21,6 +21,7 @@ jobs:
     timeout-minutes: 55
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix:
         language: [bg, cs, da, et, fi, el, hu, ga, lv, lt, sk, sl, sv, sq, nb, az, ca, eu, gl]
     steps:
@@ -44,18 +45,20 @@ jobs:
         run: python -m pip install -r goodworld-preview/translation-requirements.txt
       - name: Translate published stories
         env:
-          GOODWORLD_TRANSLATION_BATCH_SIZE: "150"
+          GOODWORLD_TRANSLATION_BATCH_SIZE: "35"
+          GOODWORLD_TRANSLATION_SECONDS: "2100"
         run: python goodworld-preview/translate_news.py ${{ matrix.language }}
       - name: Upload generated language file
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: additional-news-${{ matrix.language }}
           path: goodworld-preview/translations/${{ matrix.language }}.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 1
   publish:
     needs: translate
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -69,22 +72,24 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           pattern: additional-news-*
-          path: goodworld-preview/translations
+          path: ${{ runner.temp }}/goodworld-translation-artifacts
           merge-multiple: true
-      - name: Audit live archive coverage
-        continue-on-error: true
-        run: python goodworld-preview/audit_news_translations.py
-      - name: Commit language files and health report
+      - name: Merge, audit and push completed language files
+        env:
+          ARTIFACTS: ${{ runner.temp }}/goodworld-translation-artifacts
         run: |
           git config user.name "goodworld-translation-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add goodworld-preview/translations/
-          if [ -f goodworld-preview/translation-health.json ]; then
-            git add goodworld-preview/translation-health.json
-          fi
-          if git diff --cached --quiet; then
-            echo "No additional translation changes"
-          else
-            git commit -m "GoodWorld: add European-language news translations"
-            git push origin HEAD:goodworld-preview
-          fi
+          for attempt in 1 2 3 4 5; do
+            git fetch --depth=1 origin goodworld-preview
+            git reset --hard FETCH_HEAD
+            python goodworld-preview/merge_translation_artifacts.py "$ARTIFACTS"
+            python goodworld-preview/audit_news_translations.py
+            git add goodworld-preview/translations/ goodworld-preview/translation-health.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "GoodWorld: merge completed translations and refresh coverage"
+            if git push origin HEAD:goodworld-preview; then exit 0; fi
+            sleep $((attempt * 4))
+          done
+          echo "Unable to publish translations after five attempts"
+          exit 1

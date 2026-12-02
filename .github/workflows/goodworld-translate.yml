@@ -11,7 +11,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: goodworld-hourly-translations
+  group: goodworld-translation-core
   cancel-in-progress: false
 jobs:
   translate:
@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 55
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix:
         language: [zh, hi, es, ar, fr, bn, pt, id, ur, ru, de, it, pl, nl, uk, ro, tr, ja, ko]
     steps:
@@ -44,18 +45,20 @@ jobs:
         # A fresh locale can backfill the entire existing archive in one run.
         # Subsequent runs translate only changed/new source stories.
         env:
-          GOODWORLD_TRANSLATION_BATCH_SIZE: "150"
+          GOODWORLD_TRANSLATION_BATCH_SIZE: "25"
+          GOODWORLD_TRANSLATION_SECONDS: "2100"
         run: python goodworld-preview/translate_news.py ${{ matrix.language }}
       - name: Upload translated news
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: news-${{ matrix.language }}
           path: goodworld-preview/translations/${{ matrix.language }}.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 1
   publish:
     needs: translate
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -69,28 +72,24 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           pattern: news-*
-          path: goodworld-preview/translations
+          path: ${{ runner.temp }}/goodworld-translation-artifacts
           merge-multiple: true
-      - name: Audit the full published archive
-        # The audit is informational during initial backfills, and its result is
-        # committed with the translations for independent coverage monitoring.
-        continue-on-error: true
-        run: python goodworld-preview/audit_news_translations.py
-      - name: Commit completed translations and health snapshot
+      - name: Merge, audit and push completed language files
+        env:
+          ARTIFACTS: ${{ runner.temp }}/goodworld-translation-artifacts
         run: |
-          if [ -z "$(ls -A goodworld-preview/translations 2>/dev/null)" ]; then
-            echo "No completed language files to publish"
-            exit 0
-          fi
           git config user.name "goodworld-translation-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add goodworld-preview/translations/
-          if [ -f goodworld-preview/translation-health.json ]; then
-            git add goodworld-preview/translation-health.json
-          fi
-          if git diff --cached --quiet; then
-            echo "Translations already current"
-          else
-            git commit -m "GoodWorld: update automated multilingual news translations"
-            git push origin HEAD:goodworld-preview
-          fi
+          for attempt in 1 2 3 4 5; do
+            git fetch --depth=1 origin goodworld-preview
+            git reset --hard FETCH_HEAD
+            python goodworld-preview/merge_translation_artifacts.py "$ARTIFACTS"
+            python goodworld-preview/audit_news_translations.py
+            git add goodworld-preview/translations/ goodworld-preview/translation-health.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "GoodWorld: merge completed translations and refresh coverage"
+            if git push origin HEAD:goodworld-preview; then exit 0; fi
+            sleep $((attempt * 4))
+          done
+          echo "Unable to publish translations after five attempts"
+          exit 1

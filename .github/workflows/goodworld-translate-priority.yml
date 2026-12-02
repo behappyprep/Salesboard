@@ -11,7 +11,7 @@ permissions:
   contents: write
 # Do not publish over another translation workflow's changes.
 concurrency:
-  group: goodworld-hourly-translations
+  group: goodworld-translation-priority
   cancel-in-progress: false
 jobs:
   translate:
@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 70
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         language: [hr, mt, be, bs, is, mk, sr, ka, hy, cnr]
     steps:
@@ -58,15 +59,16 @@ jobs:
           OMP_NUM_THREADS: "2"
         run: python goodworld-preview/translate_news.py ${{ matrix.language }}
       - name: Save completed translations
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: priority-news-${{ matrix.language }}
           path: goodworld-preview/translations/${{ matrix.language }}.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 1
   publish:
     needs: translate
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -80,22 +82,24 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           pattern: priority-news-*
-          path: goodworld-preview/translations
+          path: ${{ runner.temp }}/goodworld-translation-artifacts
           merge-multiple: true
-      - name: Audit the entire published archive
-        continue-on-error: true
-        run: python goodworld-preview/audit_news_translations.py
-      - name: Commit completed translations and health report
+      - name: Merge, audit and push completed language files
+        env:
+          ARTIFACTS: ${{ runner.temp }}/goodworld-translation-artifacts
         run: |
           git config user.name "goodworld-translation-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add goodworld-preview/translations/
-          if [ -f goodworld-preview/translation-health.json ]; then
-            git add goodworld-preview/translation-health.json
-          fi
-          if git diff --cached --quiet; then
-            echo "No priority translation changes"
-          else
-            git commit -m "GoodWorld: update ten priority news translations"
-            git push origin HEAD:goodworld-preview
-          fi
+          for attempt in 1 2 3 4 5; do
+            git fetch --depth=1 origin goodworld-preview
+            git reset --hard FETCH_HEAD
+            python goodworld-preview/merge_translation_artifacts.py "$ARTIFACTS"
+            python goodworld-preview/audit_news_translations.py
+            git add goodworld-preview/translations/ goodworld-preview/translation-health.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "GoodWorld: merge completed translations and refresh coverage"
+            if git push origin HEAD:goodworld-preview; then exit 0; fi
+            sleep $((attempt * 4))
+          done
+          echo "Unable to publish translations after five attempts"
+          exit 1
