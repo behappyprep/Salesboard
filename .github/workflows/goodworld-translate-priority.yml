@@ -1,0 +1,101 @@
+name: GoodWorld priority language news translations
+on:
+  schedule:
+    - cron: '37 */3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/goodworld-translate-priority.yml'
+permissions:
+  contents: write
+# Do not publish over another translation workflow's changes.
+concurrency:
+  group: goodworld-hourly-translations
+  cancel-in-progress: false
+jobs:
+  translate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [hr, mt, be, bs, is, mk, sr, ka, hy, cnr]
+    steps:
+      - name: Check out GoodWorld publishing branch
+        uses: actions/checkout@v4
+        with:
+          ref: goodworld-preview
+          fetch-depth: 1
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Cache MADLAD translation weights
+        if: matrix.language != 'cnr'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub/models--Heng666--madlad400-3b-mt-ct2-int8
+          key: goodworld-madlad400-ct2-int8-v1
+      - name: Cache Montenegrin translation weights
+        if: matrix.language == 'cnr'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub/models--mradermacher--zora-v1.12-GGUF
+          key: goodworld-zora-v112-q4km-v1
+      - name: Install local MADLAD inference dependencies
+        if: matrix.language != 'cnr'
+        run: python -m pip install 'ctranslate2>=4.5,<5' 'sentencepiece>=0.2,<1' 'huggingface_hub>=0.27,<2'
+      - name: Install local Montenegrin inference dependencies
+        if: matrix.language == 'cnr'
+        run: |
+          python -m pip install 'huggingface_hub>=0.27,<2'
+          python -m pip install --prefer-binary --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu 'llama-cpp-python>=0.3.16,<0.4'
+      - name: Translate archive with a bounded runtime
+        env:
+          GOODWORLD_TRANSLATION_BATCH_SIZE: "150"
+          GOODWORLD_TRANSLATION_SECONDS: "2700"
+          OMP_NUM_THREADS: "2"
+        run: python goodworld-preview/translate_news.py ${{ matrix.language }}
+      - name: Save completed translations
+        uses: actions/upload-artifact@v4
+        with:
+          name: priority-news-${{ matrix.language }}
+          path: goodworld-preview/translations/${{ matrix.language }}.json
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: translate
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out latest publishing branch
+        uses: actions/checkout@v4
+        with:
+          ref: goodworld-preview
+          persist-credentials: true
+          fetch-depth: 1
+      - name: Download successful priority translations
+        uses: actions/download-artifact@v4
+        with:
+          pattern: priority-news-*
+          path: goodworld-preview/translations
+          merge-multiple: true
+      - name: Audit the entire published archive
+        continue-on-error: true
+        run: python goodworld-preview/audit_news_translations.py
+      - name: Commit completed translations and health report
+        run: |
+          git config user.name "goodworld-translation-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add goodworld-preview/translations/
+          if [ -f goodworld-preview/translation-health.json ]; then
+            git add goodworld-preview/translation-health.json
+          fi
+          if git diff --cached --quiet; then
+            echo "No priority translation changes"
+          else
+            git commit -m "GoodWorld: update ten priority news translations"
+            git push origin HEAD:goodworld-preview
+          fi
