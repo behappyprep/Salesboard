@@ -3,7 +3,7 @@
 Run hourly in GitHub Actions. No paid APIs or story-text transmission to a translator.
 All published story IDs and original English text are sourced from the public read-only feed.
 """
-import json, os, pathlib, re, sys, time, urllib.request
+import json, os, pathlib, re, sys, time, urllib.request, urllib.error, random
 from datetime import datetime, timezone
 
 ROOT=pathlib.Path(__file__).resolve().parent
@@ -29,15 +29,27 @@ def get_public_feed():
              "Accept":"application/json","User-Agent":"GoodWorld-Argos-Translations/2.0"}
     stories=[]
     offset=0
+    time.sleep(random.random()*4)
     while True:
         # Published originals are public; draft and private editorial data are never fetched.
         endpoint=(url.group(1)+"/rest/v1/goodworld_stories"
                   "?select=id,slug,title,summary,body,published_at"
-                  "&status=eq.published&order=published_at.desc"
+                  "&status=eq.published&order=published_at.desc,id.asc"
                   +"&limit="+str(PAGE_SIZE)+"&offset="+str(offset))
         request=urllib.request.Request(endpoint,headers=headers)
-        with urllib.request.urlopen(request,timeout=45) as response:
-            batch=json.load(response)
+        for attempt in range(5):
+            try:
+                with urllib.request.urlopen(request,timeout=45) as response:
+                    batch=json.load(response)
+                break
+            except (TimeoutError, urllib.error.URLError, OSError) as exc:
+                if isinstance(exc, urllib.error.HTTPError) and exc.code not in (408, 429, 500, 502, 503, 504):
+                    raise
+                if attempt == 4:
+                    raise
+                delay=min(30, 2 ** (attempt + 1)) + random.random()*3
+                print("Feed read failed; retry", attempt+1, str(exc), flush=True)
+                time.sleep(delay)
         if not isinstance(batch,list):
             raise RuntimeError("Published archive endpoint returned an unexpected shape")
         stories.extend(s for s in batch if s.get("id") and s.get("title")
@@ -135,12 +147,21 @@ def translate_language(language,feed):
     started=time.monotonic()
     model=ensure_translation(language) if new else None
     count=0
+    failed=0
+    def save_checkpoint():
+        document={"language":language,"source_language":"en",
+            "updated_at":datetime.now(timezone.utc).isoformat(),"engine":engine,
+            "notice":"Automatic machine translation, not reviewed. Refer to the original source for precise medical or scientific terminology.",
+            "stories":entries}
+        tmp=target.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(document,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
+        os.replace(tmp,target)
     for s in new:
         if MAX_SECONDS_PER_RUN and time.monotonic()-started>=MAX_SECONDS_PER_RUN:
             print("Time budget reached; saving completed articles.",flush=True)
             break
         try:
-            entries[s["id"]]={
+            translated={
                 "title":trans(model,s["title"]),
                 "summary":trans(model,s["summary"]),
                 "body":trans(model,s["body"]),
@@ -149,18 +170,19 @@ def translate_language(language,feed):
                 "original_body":s["body"],
                 "engine":engine,
             }
+            if any(not translated[k].strip() for k in ("title","summary","body")) or translated["body"].strip().casefold()==s["body"].strip().casefold():
+                raise RuntimeError("Empty or untranslated body")
+            entries[s["id"]]=translated
             count+=1
+            save_checkpoint()
         except Exception as exc:
+            failed+=1
             print("Translation error",language,s["id"],str(exc),file=sys.stderr,flush=True)
-    document={"language":language,"source_language":"en",
-        "updated_at":datetime.now(timezone.utc).isoformat(),"engine":engine,
-        "notice":"Automatic machine translation, not reviewed. Refer to the original source for precise medical or scientific terminology.",
-        "stories":entries}
-    # Preserve a finite history without dropping older stories already in the archive.
-    tmp=target.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(document,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
-    os.replace(tmp,target)
+    if count or removed:
+        save_checkpoint()
     print(language,": added",count,"new translations; total",len(entries),flush=True)
+    if failed:
+        raise RuntimeError(str(failed)+" article(s) failed; completed articles checkpointed")
     return count
 
 def main():

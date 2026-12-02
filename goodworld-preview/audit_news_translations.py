@@ -54,7 +54,30 @@ def audit():
                 "stale": 0, "invalid": 0, "withdrawn_in_file": 0,
                 "complete": False, "error": str(error),
             }
+    # Persistent, deterministic retry queue derived from the published originals.
+    core = ("ru","es","fr","pt","zh","hi","ar","bn","id","ur")
+    from zoneinfo import ZoneInfo
+    today = datetime.now(ZoneInfo("Europe/Bratislava")).date()
+    latest = [s for s in feed if datetime.fromisoformat(s["published_at"].replace("Z","+00:00")).astimezone(ZoneInfo("Europe/Bratislava")).date()==today]
+    editorial = {}
+    for language in core:
+        try:
+            edits=json.loads((ROOT/"editorial-overrides"/(language+".json")).read_text("utf-8")).get("stories",{})
+        except (OSError,ValueError,TypeError):
+            edits={}
+        def complete(s):
+            e=edits.get(s["slug"],{})
+            return (e.get("source_title")==s["title"] and all(isinstance(e.get(k),str) and len(e[k].strip())>=10 for k in ("title","summary","body")))
+        editorial[language]={"today_complete":sum(complete(s) for s in latest),
+            "today_missing":[s["slug"] for s in latest if not complete(s)],
+            "archive_complete":sum(complete(s) for s in feed),
+            "archive_missing": [s["slug"] for s in feed if not complete(s)]}
     summary = {
+        "local_date":str(today),
+        "today_published":len(latest),
+        "today_editorial_complete":sum(x["today_complete"] for x in editorial.values()),
+        "today_editorial_expected":len(latest)*len(core),
+        "editorial_queue":editorial,
         "checked_at": datetime.now(timezone.utc).isoformat(),
         "published_stories": len(published),
         "target_languages": len(TARGETS),
