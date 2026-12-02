@@ -170,6 +170,7 @@ function renderFeed(){
  const readableStories=chosenLanguage==="en"?stories:stories.filter(story=>!!i18n?.translated(story));
  if(!readableStories.length&&stories.length&&chosenLanguage!=="en"){
   const holding={"en":"Stories in this language are being prepared. New translations appear here as soon as they are ready.","ru":"Готовим переводы новых историй. Здесь появятся только новости, уже переведённые на русский.","zh":"新故事的翻译正在准备中。完成后会在这里显示。","hi":"नई कहानियों का अनुवाद तैयार किया जा रहा है। तैयार होने पर वे यहाँ दिखेंगी।","es":"Estamos preparando las traducciones de las nuevas historias. Aparecerán aquí cuando estén listas.","ar":"نُعدّ ترجمات القصص الجديدة. ستظهر هنا عندما تصبح جاهزة.","fr":"Nous préparons les traductions des nouvelles histoires. Elles apparaîtront ici dès qu’elles seront prêtes.","bn":"নতুন গল্পগুলোর অনুবাদ তৈরি হচ্ছে। প্রস্তুত হলে এখানে দেখা যাবে।","pt":"Estamos preparando as traduções das novas histórias. Elas aparecerão aqui quando estiverem prontas.","id":"Terjemahan cerita baru sedang disiapkan. Cerita akan muncul di sini setelah siap.","ur":"نئی خبروں کے تراجم تیار کیے جا رہے ہیں۔ مکمل ہونے پر وہ یہاں نظر آئیں گے۔"}[chosenLanguage]||(i18n?.missingTranslationLabel?.()||"Stories in this language are being prepared. New translations appear here as soon as they are ready.");
+  delete feed.dataset.gwRenderedMarkup;
   feed.innerHTML='<div class="feed-shell">'+header+
    '<section class="emptyfeed translation-wait" role="status"><h2>'+esc(holding)+'</h2></section>'+
    gwFeedFooter()+'</div>';
@@ -177,6 +178,7 @@ function renderFeed(){
   return;
  }
  if(!readableStories.length){
+  delete feed.dataset.gwRenderedMarkup;
   feed.innerHTML='<div class="feed-shell">'+header+
    (currentTab==="top"
      ? '<div class="emptyfeed top-empty" role="status"><span class="pill">'+esc(tx("top"))+'</span><h1>'+esc(tx("noTop"))+'</h1><p>'+esc(tx("noTopDetails"))+'</p><button class="primary" id="browseNew" type="button">'+esc(tx("browse"))+' ↗</button></div>'
@@ -223,9 +225,13 @@ function renderFeed(){
     (translationPending?'<p class="translation-pending">'+esc(tx("pending"))+'</p>':'')+
    '</div></article>';
  }).join("");
- feed.innerHTML='<div class="feed-shell">'+header+
+ const nextMarkup='<div class="feed-shell">'+header+
   '<div class="stories-grid" aria-label="GoodWorld '+(currentTab==="top"?"top stories":"latest stories")+'">'+cards+'</div>'+
   gwFeedFooter()+'</div>';
+ // Avoid resetting loaded images on identical render requests.
+ if(feed.dataset.gwRenderedMarkup===nextMarkup&&feed.querySelector(".stories-grid"))return;
+ feed.innerHTML=nextMarkup;
+ feed.dataset.gwRenderedMarkup=nextMarkup;
  feed.scrollTop=position;
  gwObserveStoryViews();
 }
