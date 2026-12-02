@@ -5,6 +5,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import {buildPhotoVariants,photoAttrs} from "./optimize-photos.mjs";
+import {buildLocalized,localizedPath,alternates,languageLinks} from "./localized-seo.mjs";
+let localizedArticles=new Map();
 
 const OUT=path.resolve(process.env.GOODWORLD_OUTPUT_DIR||"goodworld-preview");
 const STORIES_DIR=path.join(OUT,"stories");
@@ -196,6 +198,7 @@ function eligible(s){
 }
 function seoUrl(s){return SITE+"/stories/"+encodeURIComponent(s.slug)+".html"}
 function articleHtml(s,other){
+  const languages=localizedArticles.get(s.slug)||["en"];
   const url=seoUrl(s),pub=iso(s.published_at);
   const photo=!!(s.image_url&&s.image_credit&&s.image_credit_url&&s.image_alt_text);
   const socialPhoto=photo&&s.image_kind!=="illustration";
@@ -220,7 +223,7 @@ function articleHtml(s,other){
     '<meta name="theme-color" content="#FFFFFF"><meta name="robots" content="index,follow,max-image-preview:large">'+
     '<title>'+esc(s.title)+' | GoodWorld</title>'+
     '<meta name="description" content="'+esc(s.summary)+'">'+
-    '<link rel="canonical" href="'+esc(url)+'">'+
+    '<link rel="canonical" href="'+esc(url)+'">'+alternates(s.slug,languages)+
     '<meta property="og:type" content="article">'+
     '<meta property="og:site_name" content="GoodWorld">'+
     '<meta property="og:title" content="'+esc(s.title)+'">'+
@@ -255,7 +258,7 @@ function articleHtml(s,other){
     '<p>This is a GoodWorld editorial summary based on reporting by <strong>'+esc(s.source_name)+
     '</strong>. Follow the original reporting for additional details and context.</p>'+
     '<a href="'+esc(s.source_url)+'" target="_blank" rel="noopener noreferrer">Read original reporting ↗</a>'+
-    '</div></article><script src="/article-engagement.js?v=20261118-2" defer></script><nav class="story-navigation" aria-label="More positive news">'+
+    '</div></article>'+languageLinks(s.slug,languages,"en")+'<script src="/article-engagement.js?v=20261118-2" defer></script><nav class="story-navigation" aria-label="More positive news">'+
     '<h2>More good news</h2><div class="related">'+related+'</div></nav>'+
     '<p class="bottom-home"><a href="/stories/">← Browse more positive stories</a></p></main>'+
     '<footer class="site-footer">GoodWorld · Real positive news, free for everyone. · <a href="/">Live news</a> · <a href="/privacy.html">Privacy &amp; analytics</a></footer>'+
@@ -326,8 +329,8 @@ function preRenderedFeed(allRows,photos,lang,translations){
   const illustration=!!(image&&imageMeta.image_kind==="illustration");
   // Send Google and English readers directly to the crawlable, canonical article.
   // Short automatically sourced briefs keep the noindex reader page.
-  const readerPath=(lang==="en"&&eligible(s))
-    ? "/stories/"+encodeURIComponent(s.slug)+".html"
+  const readerPath=(eligible(s)&&(lang==="en"||localizedArticles.get(s.slug)?.includes(lang)))
+    ? localizedPath(s.slug,lang)
     : "/read.html?story="+encodeURIComponent(s.slug)+"&lang="+encodeURIComponent(lang);
   const newsTime=Number.isFinite(Date.parse(s.published_at))?
     '<time class="story-date" datetime="'+esc(iso(s.published_at))+'">'+esc(dateOnly(s.published_at))+'</time>':"";
@@ -432,14 +435,14 @@ async function writeSearchLandingPages(rows,photos){
  return langs;
 }
 
-function sitemapXml(stories,locales,latestPublication){
+function sitemapXml(stories,locales,latestPublication,localizedPaths=[]){
   const lastmod=latestPublication?dateOnly(latestPublication):null;
   const urls=[{url:SITE+"/",lastmod},{url:SITE+"/stories/",lastmod},
     {url:SITE+"/about.html",lastmod:null},
     {url:SITE+"/editorial-policy.html",lastmod:null},
     {url:SITE+"/contact.html",lastmod:null}].concat(
     locales.map(lang=>({url:SITE+"/"+lang+"/",lastmod})),
-    stories.map(s=>({url:seoUrl(s),lastmod:dateOnly(s.published_at)})));
+    stories.map(s=>({url:seoUrl(s),lastmod:dateOnly(s.published_at)})),localizedPaths.map(x=>({url:SITE+x.path,lastmod:x.lastmod})));
   return '<?xml version="1.0" encoding="UTF-8"?>\n'+
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+
     urls.map(x=>'  <url><loc>'+esc(x.url)+'</loc>'+
@@ -668,7 +671,7 @@ async function applyEditorialOverrides(rows){
     existing={
      title:source.title,summary:source.summary,body:source.body,
      original_title:source.title,original_summary:source.summary,
-     original_body:source.body,engine:"editorial-override"
+     original_body:source.body,engine:"editorial-override",seo_source_unverified:true
     };
     base.stories[source.id]=existing;
    }
@@ -732,6 +735,8 @@ async function main(){
   }catch(error){
     if(error?.code!=="ENOENT")throw new Error("Cannot read existing SEO manifest safely");
   }
+  const localized=await buildLocalized(OUT,stories,{categories:CATEGORY_LABELS,illustrations:ILLUSTRATION_LABELS,feedLabels:FEED_LABELS,photoAttrs});
+  localizedArticles=localized.bySlug;
   await fs.mkdir(STORIES_DIR,{recursive:true});
   for(const s of stories){
     const related=stories.filter(x=>x.slug!==s.slug);
@@ -748,12 +753,12 @@ async function main(){
   const locales=await writeSearchLandingPages(visibleRows,photos);
   const latest=visibleRows.filter(s=>s.status==="published"&&s.published_at)
     .sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at))[0];
-  await fs.writeFile(path.join(OUT,"sitemap.xml"),sitemapXml(stories,locales,latest?.published_at),"utf8");
+  await fs.writeFile(path.join(OUT,"sitemap.xml"),sitemapXml(stories,locales,latest?.published_at,localized.paths),"utf8");
   await fs.writeFile(path.join(OUT,"news-sitemap.xml"),googleNewsSitemapXml(stories),"utf8");
   await fs.writeFile(path.join(OUT,"feed.xml"),buildRssFeed(visibleRows),"utf8");
   const socialPages=await writeSocialPreviews(rows,photos);
   await fs.writeFile(manifestPath,JSON.stringify(stories.map(s=>s.slug),null,2)+"\n","utf8");
-  console.log("GoodWorld SEO built: "+stories.length+" editorial pages, "+locales.length+" localized homepages, source-linked RSS and sitemap ("+(stories.length+5+locales.length)+" URLs)");
+  console.log("GoodWorld SEO built: "+stories.length+" editorial pages, "+locales.length+" localized homepages, source-linked RSS and sitemap ("+(stories.length+5+locales.length+localized.paths.length)+" URLs)");
   console.log("GoodWorld social preview pages created: "+socialPages+" (noindex, unique article Open Graph metadata).");
   console.log("Excluded "+(rows.length-stories.length)+" public entries with insufficient editorial content or automatic RSS briefs.");
   console.log("Google News sitemap contains only editorially eligible articles dated within the last 48 hours.");

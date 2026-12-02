@@ -63,7 +63,7 @@ let feedRequestSequence=0;
 const i18n=window.GW_I18N;
 const tx=k=>i18n?.t(k)||k;
 const ui=s=>i18n?.uiPhrase?.(s)||s;
-const newsLink=s=>"/read.html?story="+encodeURIComponent(s.slug)+"&lang="+encodeURIComponent(i18n?.getLang()||"en");
+const newsLink=s=>{const lang=i18n?.getLang()||"en";if(window.GW_LOCALIZED_ARTICLES?.[s.slug]?.includes(lang)&&i18n?.translated(s))return "/"+lang+"/stories/"+encodeURIComponent(s.slug)+".html";return "/read.html?story="+encodeURIComponent(s.slug)+"&lang="+encodeURIComponent(lang);};
 const gwShareManifest=new Set();
 fetch("/share-manifest.json",{cache:"no-cache"})
  .then(r=>r.ok?r.json():[])
