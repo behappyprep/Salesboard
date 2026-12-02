@@ -4,7 +4,6 @@
 // The hourly automatic RSS feed stays separate: short auto-briefs are not SEO articles.
 import fs from "node:fs/promises";
 import path from "node:path";
-import {createHash} from "node:crypto";
 import {buildPhotoVariants,photoAttrs} from "./optimize-photos.mjs";
 
 const OUT=path.resolve(process.env.GOODWORLD_OUTPUT_DIR||"goodworld-preview");
@@ -332,11 +331,11 @@ function preRenderedFeed(allRows,photos,lang,translations){
     : "/read.html?story="+encodeURIComponent(s.slug)+"&lang="+encodeURIComponent(lang);
   const newsTime=Number.isFinite(Date.parse(s.published_at))?
     '<time class="story-date" datetime="'+esc(iso(s.published_at))+'">'+esc(dateOnly(s.published_at))+'</time>':"";
-  return '<article class="story'+(i===0?' is-featured':'')+(image?' has-photo':' is-text')+'">'+
-   (image?'<div class="story-media"><img class="photo" '+photoAttrs(image,i===0?"feed":"card")+' alt="'+esc(imageMeta.alt_text||heading)+'" loading="'+(i===0?'eager':'lazy')+
+  return '<article data-id="'+esc(s.id)+'" id="story-'+esc(s.slug)+'" class="story'+(i===0?' is-featured':'')+(image?' has-photo':' is-text')+'">'+
+   (image?'<div class="story-media"><a class="story-image-link" href="'+esc(readerPath)+'" aria-label="'+esc(heading)+'"><img class="photo" '+photoAttrs(image,i===0?"feed":"card")+' alt="'+esc(imageMeta.alt_text||heading)+'" loading="'+(i===0?'eager':'lazy')+
     '" decoding="async" referrerpolicy="no-referrer"'+(i===0?' fetchpriority="high"':'')+'>'+
     (illustration?'<span class="representative-label">'+esc((ILLUSTRATION_LABELS[lang]||ILLUSTRATION_LABELS.en)+(/^AI-generated /i.test(imageMeta.alt_text||'')?' · AI':''))+'</span>':representative?'<span class="representative-label">'+esc((FEED_LABELS[lang]||FEED_LABELS.en).representative)+'</span>':"")+
-    '</div>':"")+
+    '</a></div>':"")+
    '<div class="story-content"><div class="story-kicker"><span class="story-category">'+esc(translations?.category_labels?.[s.category]||s.category)+
    '</span>'+newsTime+'</div><h2 class="story-title"><a href="'+esc(readerPath)+'">'+esc(heading)+
    '</a></h2><p class="story-desc">'+esc(body)+'</p>'+
@@ -377,10 +376,11 @@ async function bundleHomepageCss(html){
  const contents=await Promise.all(links.map(x=>fs.readFile(path.join(OUT,x[1]),"utf8")));
  if(contents.some(x=>/@import\b|@charset\b|url\(/i.test(x)))return html;
  const css=contents.join("\n");
- const name="gw-home-"+createHash("sha256").update(css).digest("hex").slice(0,16)+".css";
- await fs.writeFile(path.join(OUT,name),css,"utf8");
+ if(/<\/style/i.test(css))return html;
+ // The complete stylesheet is only ~19 KiB compressed. Inline it on the landing
+ // pages to eliminate the blocking request while preserving the original cascade.
  let first=true;
- return html.replace(/<link rel="stylesheet" href="\.\/([^"?]+\.css)(?:\?[^"]*)?"\s*\/>/g,()=>{if(!first)return "";first=false;return '<link rel="stylesheet" href="/'+name+'">';});
+ return html.replace(/<link rel="stylesheet" href="\.\/([^"?]+\.css)(?:\?[^"]*)?"\s*\/>/g,()=>{if(!first)return "";first=false;return '<style data-gw-home-css="1">'+css+'</style>';});
 }
 async function writeSearchLandingPages(rows,photos){
  const primary=path.join(OUT,"index.html");
@@ -399,7 +399,8 @@ async function writeSearchLandingPages(rows,photos){
  const mainFeed=preRenderedFeed(rows,photos,"en",null);
  const heroPreload=heroPreloadFor(mainFeed);
  base=replaceFeedContent(base,mainFeed);
- base=base.replace("</head>",heroPreload+alternates+
+ base=base.replace('<style data-gw-home-css="1">',heroPreload+'<style data-gw-home-css="1">');
+ base=base.replace("</head>",alternates+
   '<meta name="robots" content="index,follow,max-image-preview:large">'+
   '<link rel="alternate" type="application/rss+xml" title="GoodWorld positive news RSS" href="/feed.xml">'+
   "</head>");
@@ -424,7 +425,7 @@ async function writeSearchLandingPages(rows,photos){
   const preRendered=preRenderedFeed(rows,photos,language,translations.get(language));
   html=html.replace(mainFeed,preRendered);
   html=html.replace(/<link[^>]*data-gw-hero-preload="1"[^>]*>/g,"");
-  html=html.replace("</head>",heroPreloadFor(preRendered)+"</head>");
+  html=html.replace('<style data-gw-home-css="1">',heroPreloadFor(preRendered)+'<style data-gw-home-css="1">');
   await fs.mkdir(path.join(OUT,language),{recursive:true});
   await fs.writeFile(path.join(OUT,language,"index.html"),html,"utf8");
  }

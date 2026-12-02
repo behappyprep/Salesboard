@@ -74,8 +74,8 @@ async function encode(sharp,bytes){
  const m=await sharp(bytes,opts).metadata();
  if(!["jpeg","png","webp"].includes(m.format)||(m.pages||1)>1)throw Error("unsupported raster");
  const result=[];
- for(const width of [480,640,960,1280]){
-  const {data,info}=await sharp(bytes,opts).rotate().resize({width,height:width,fit:"inside",withoutEnlargement:true}).webp({quality:76,effort:3}).toBuffer({resolveWithObject:true});
+ for(const width of [480,640,720,960,1280]){
+  const {data,info}=await sharp(bytes,opts).rotate().resize({width,height:width,fit:"inside",withoutEnlargement:true}).webp({quality:width<=960?70:76,effort:3}).toBuffer({resolveWithObject:true});
   if(!result.some(x=>x.width===info.width))result.push({data,width:info.width});
  }
  return result;
@@ -92,13 +92,13 @@ export async function buildPhotoVariants(out,rows,photos){
   sharp=await sharpModule(cache);
   const sample=await sharp({create:{width:1600,height:1000,channels:3,background:"#447755"}}).png().toBuffer();
   const test=await encode(sharp,sample);
-  if(test.length!==4||test[0].width!==480||test[3].width!==1280||test.some(x=>x.data.toString("ascii",8,12)!=="WEBP"))throw Error("encoder self-test failed");
+  if(test.length!==5||test[0].width!==480||test[2].width!==720||test[4].width!==1280||test.some(x=>x.data.toString("ascii",8,12)!=="WEBP"))throw Error("encoder self-test failed");
   console.log("GoodWorld responsive image encoder self-test passed");
  }catch(e){sharp=null;errors.push("Encoder unavailable: "+String(e.message).slice(0,200));}
  let sourceBytes=0,optimizedBytes=0,completed=0,cacheHits=0;
  const queue=[...candidates];
  async function one(url){
-  const dir=path.join(cache,hash("gw-webp-v1:"+url));
+  const dir=path.join(cache,hash("gw-webp-v2:"+url));
   try{
    safe(url);
    let files=[],originalSize=0;
@@ -111,7 +111,7 @@ export async function buildPhotoVariants(out,rows,photos){
     // Extend previous two-size cache without downloading the original again.
     const largest=files.reduce((a,b)=>a.width>b.width?a:b);
     let expanded=false;
-    for(const width of [480,960]){if(width>=largest.width||files.some(f=>f.width===width))continue;const {data,info}=await sharp(largest.data).resize({width,height:width,fit:"inside",withoutEnlargement:true}).webp({quality:76,effort:3}).toBuffer({resolveWithObject:true});if(!files.some(f=>f.width===info.width)){files.push({width:info.width,data});await fs.writeFile(path.join(dir,info.width+".webp"),data);expanded=true;}}
+    for(const width of [480,720,960]){if(width>=largest.width||files.some(f=>f.width===width))continue;const {data,info}=await sharp(largest.data).resize({width,height:width,fit:"inside",withoutEnlargement:true}).webp({quality:76,effort:3}).toBuffer({resolveWithObject:true});if(!files.some(f=>f.width===info.width)){files.push({width:info.width,data});await fs.writeFile(path.join(dir,info.width+".webp"),data);expanded=true;}}
     if(expanded)await fs.writeFile(path.join(dir,"meta.json"),JSON.stringify({...meta,widths:files.map(x=>x.width).sort((a,b)=>a-b)}));
    }catch{
     const bytes=await download(url);originalSize=bytes.length;files=await encode(sharp,bytes);

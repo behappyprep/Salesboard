@@ -162,6 +162,37 @@ function gwFeedFooter(){
  '</nav></footer>';
 }
 let gwLastRenderedMarkup="";
+// Keep an already connected hero image when hydrating the same approved story.
+// Never retain a changed or revoked image. No asynchronous work is delayed.
+function gwHydrateHero(markup){
+ const shell=feed.querySelector(".feed-shell"),grid=shell?.querySelector(".stories-grid");
+ const oldCard=grid?.firstElementChild,oldImg=oldCard?.querySelector(".story-media img.photo");
+ if(!oldImg||!oldCard.dataset.id)return false;
+ const template=document.createElement("template");template.innerHTML=markup;
+ const nextShell=template.content.firstElementChild,nextGrid=nextShell?.querySelector(".stories-grid");
+ const nextCard=nextGrid?.firstElementChild,nextImg=nextCard?.querySelector(".story-media img.photo");
+ if(!nextImg||oldCard.dataset.id!==nextCard.dataset.id)return false;
+ const keys=["src","srcset","sizes","alt","loading","fetchpriority","referrerpolicy"];
+ if(keys.some(k=>oldImg.getAttribute(k)!==nextImg.getAttribute(k)))return false;
+ const oldMedia=oldCard.querySelector(".story-media"),nextMedia=nextCard.querySelector(".story-media");
+ const oldLink=oldMedia?.querySelector("a.story-image-link"),nextLink=nextMedia?.querySelector("a.story-image-link");
+ if(!oldLink||!nextLink)return false;
+ for(const k of ["href","aria-label"])oldLink.setAttribute(k,nextLink.getAttribute(k)||"");
+ oldLink.querySelectorAll(".representative-label").forEach(x=>x.remove());
+ const label=nextLink.querySelector(".representative-label");if(label)oldLink.append(label);
+ for(const child of [...oldCard.children])if(child!==oldMedia)child.remove();
+ for(const child of [...nextCard.children])if(child!==nextMedia)oldCard.append(child);
+ oldCard.className=nextCard.className;oldCard.id=nextCard.id;
+ const header=shell.querySelector(".feed-heading"),nextHeader=nextShell.querySelector(".feed-heading");
+ if(header&&nextHeader)header.replaceWith(nextHeader);
+ for(const child of [...grid.children])if(child!==oldCard)child.remove();
+ for(const child of [...nextGrid.children])if(child!==nextCard)grid.append(child);
+ grid.setAttribute("aria-label",nextGrid.getAttribute("aria-label")||"News");
+ const oldFooter=shell.querySelector(".feed-footer"),nextFooter=nextShell.querySelector(".feed-footer");
+ if(nextFooter){if(oldFooter)oldFooter.replaceWith(nextFooter);else shell.append(nextFooter);}
+ shell.removeAttribute("data-goodworld-server-rendered");
+ return true;
+}
 function renderFeed(){
  const position=feed.scrollTop;
  const header=gwFeedHeading();
@@ -231,7 +262,7 @@ function renderFeed(){
   gwFeedFooter()+'</div>';
  // Avoid resetting loaded images on identical render requests.
  if(gwLastRenderedMarkup===nextMarkup&&feed.querySelector(".stories-grid"))return;
- feed.innerHTML=nextMarkup;
+ if(!gwHydrateHero(nextMarkup))feed.innerHTML=nextMarkup;
  gwLastRenderedMarkup=nextMarkup;
  feed.scrollTop=position;
  gwObserveStoryViews();
