@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GoodWorld automatic machine translations, generated offline with Argos Translate.
+"""GoodWorld automatic machine translations with local offline models.
 Run hourly in GitHub Actions. No paid APIs or story-text transmission to a translator.
 All published story IDs and original English text are sourced from the public read-only feed.
 """
@@ -12,10 +12,12 @@ TARGETS_CORE=("zh","hi","es","ar","fr","bn","pt","id","ur","ru","de","it","pl","
 # Additional site languages with a confirmed direct English-to-target Argos model.
 # Languages without a suitable model remain on explicit English fallback.
 TARGETS_ADDITIONAL=("bg","cs","da","et","fi","el","hu","ga","lv","lt","sk","sl","sv","sq","nb","az","ca","eu","gl")
-TARGETS=TARGETS_CORE+TARGETS_ADDITIONAL
+TARGETS_PRIORITY=("hr","mt","be","bs","is","mk","sr","ka","hy","cnr")
+TARGETS=TARGETS_CORE+TARGETS_ADDITIONAL+TARGETS_PRIORITY
 # Limit the first backfill for a new language to prevent CI timeouts. Progress is persistent.
 MAX_NEW_PER_RUN=int(os.environ.get("GOODWORLD_TRANSLATION_BATCH_SIZE","25"))
 PAGE_SIZE=250
+MAX_SECONDS_PER_RUN=int(os.environ.get("GOODWORLD_TRANSLATION_SECONDS","0"))
 
 def get_public_feed():
     """Read the complete published archive, not the 60-item reader feed RPC."""
@@ -48,6 +50,9 @@ def get_public_feed():
     return stories
 
 def ensure_translation(language):
+    if language in TARGETS_PRIORITY:
+        from translate_priority_models import load_model
+        return load_model(language)
     import argostranslate.package
     import argostranslate.translate
     installed=argostranslate.translate.get_installed_languages()
@@ -113,6 +118,7 @@ def translate_language(language,feed):
     entries={story_id:value for story_id,value in entries.items()
              if story_id in published_ids}
     new=[s for s in feed if not isinstance(entries.get(s["id"]),dict)
+        or any(not isinstance(entries[s["id"]].get(k),str) or not entries[s["id"]][k].strip() for k in ("title","summary","body"))
         or entries[s["id"]].get("original_title")!=s.get("title")
         or entries[s["id"]].get("original_summary")!=s.get("summary")
         or entries[s["id"]].get("original_body")!=s.get("body")]
@@ -124,9 +130,15 @@ def translate_language(language,feed):
         new=new[:MAX_NEW_PER_RUN]
     print(language,": pending",pending,"processing",len(new),
           "removed unpublished",removed,flush=True)
+    from translate_priority_models import engine_for
+    engine=engine_for(language)
+    started=time.monotonic()
     model=ensure_translation(language) if new else None
     count=0
     for s in new:
+        if MAX_SECONDS_PER_RUN and time.monotonic()-started>=MAX_SECONDS_PER_RUN:
+            print("Time budget reached; saving completed articles.",flush=True)
+            break
         try:
             entries[s["id"]]={
                 "title":trans(model,s["title"]),
@@ -135,13 +147,13 @@ def translate_language(language,feed):
                 "original_title":s["title"],
                 "original_summary":s["summary"],
                 "original_body":s["body"],
-                "engine":"argos-offline",
+                "engine":engine,
             }
             count+=1
         except Exception as exc:
             print("Translation error",language,s["id"],str(exc),file=sys.stderr,flush=True)
     document={"language":language,"source_language":"en",
-        "updated_at":datetime.now(timezone.utc).isoformat(),"engine":"argos-offline",
+        "updated_at":datetime.now(timezone.utc).isoformat(),"engine":engine,
         "notice":"Automatic machine translation, not reviewed. Refer to the original source for precise medical or scientific terminology.",
         "stories":entries}
     # Preserve a finite history without dropping older stories already in the archive.
