@@ -61,7 +61,7 @@ export async function buildPhotoVariants(out,rows,photos){
  variants=Object.create(null);
  const verified=new Set(rows.filter(s=>s.status==="published"&&s.image_url&&photos.get(s.id)?.image_url===s.image_url&&photos.get(s.id)?.image_rights_status==="allowed_auto").map(s=>s.image_url));
  const candidates=new Set(rows.filter(s=>verified.has(s.image_url)&&photos.get(s.id)?.image_url===s.image_url&&allowed(photos.get(s.id))).map(s=>s.image_url));
- const cache=path.resolve(process.env.GOODWORLD_IMAGE_CACHE_DIR||".goodworld-image-cache");
+ const cache=path.resolve(process.env.GOODWORLD_IMAGE_CACHE_DIR||(process.env.XDG_CACHE_HOME?path.join(process.env.XDG_CACHE_HOME,"goodworld-responsive-photos-v1"):".goodworld-image-cache"));
  let sharp=null,errors=[];
  if(candidates.size)try{
   sharp=await sharpModule(cache);
@@ -70,7 +70,7 @@ export async function buildPhotoVariants(out,rows,photos){
   if(test.length!==2||test[0].width!==640||test[1].width!==1280||test.some(x=>x.data.toString("ascii",8,12)!=="WEBP"))throw Error("encoder self-test failed");
   console.log("GoodWorld responsive image encoder self-test passed");
  }catch(e){sharp=null;errors.push("Encoder unavailable: "+String(e.message).slice(0,200));}
- let sourceBytes=0,optimizedBytes=0,completed=0;
+ let sourceBytes=0,optimizedBytes=0,completed=0,cacheHits=0;
  const queue=[...candidates];
  async function one(url){
   const dir=path.join(cache,hash("gw-webp-v1:"+url));
@@ -82,6 +82,7 @@ export async function buildPhotoVariants(out,rows,photos){
     if(Date.now()-meta.checkedAt>7*86400000||!Array.isArray(meta.widths)||!meta.widths.length)throw Error("expired cache");
     originalSize=meta.originalSize;
     for(const width of meta.widths){if(!Number.isInteger(width)||width<1||width>1280)throw Error("invalid cache width");const data=await fs.readFile(path.join(dir,width+".webp"));if(data.toString("ascii",8,12)!=="WEBP")throw Error("invalid cache");files.push({width,data});}
+    cacheHits++;
    }catch{
     const bytes=await download(url);originalSize=bytes.length;files=await encode(sharp,bytes);
     await fs.mkdir(dir,{recursive:true});for(const f of files)await fs.writeFile(path.join(dir,f.width+".webp"),f.data);
@@ -93,7 +94,7 @@ export async function buildPhotoVariants(out,rows,photos){
   }catch(e){errors.push(String(e.message).slice(0,160));}
  }
  if(sharp)await Promise.all(Array.from({length:5},async()=>{while(queue.length)await one(queue.shift());}));
- const report={checked_at:new Date().toISOString(),verified:verified.size,eligible:candidates.size,skipped_by_license:verified.size-candidates.size,optimized:completed,source_bytes:sourceBytes,variant_bytes:optimizedBytes,failed:candidates.size-completed,errors:errors.slice(0,30)};
+ const report={checked_at:new Date().toISOString(),verified:verified.size,eligible:candidates.size,skipped_by_license:verified.size-candidates.size,optimized:completed,source_bytes:sourceBytes,variant_bytes:optimizedBytes,cache_hits:cacheHits,failed:candidates.size-completed,errors:errors.slice(0,30)};
  await fs.writeFile(path.join(out,"photo-performance.json"),JSON.stringify(report,null,2));
  await fs.writeFile(path.join(out,"gw-photo-variants.js"),'window.GW_PHOTO_VARIANTS='+JSON.stringify(variants)+';\n(function(){const hints='+JSON.stringify(hints)+';const attrs='+attrs.toString()+';window.GW_PHOTO_ATTRS=(url,esc,usage)=>attrs(url,esc,usage,window.GW_PHOTO_VARIANTS[url]);})();\n');
  console.log("GoodWorld photo performance:",JSON.stringify(report));
