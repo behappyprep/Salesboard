@@ -427,3 +427,8 @@ body{text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
   .story .story-bottom .action{min-height:39px;padding:6px 10px;font-size:12px}
   .story-microcredits{margin-top:7px;gap:4px 10px}
 }
+
+/* Keep small editorial labels legible without changing layout. */
+.story-date,.story.is-featured.is-text .story-date,.footer-copy,.story-origin,.story-microcredits,.story-microcredits a,.header-tagline{color:#626262}
+.story-media .representative-label{color:#fff;background:rgba(0,0,0,.78);padding:3px 5px;border-radius:2px;text-shadow:none}
+.tab:not(.selected){color:#626262}

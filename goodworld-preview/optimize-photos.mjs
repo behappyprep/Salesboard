@@ -10,7 +10,7 @@ const hosts=new Set(["upload.wikimedia.org","thumb.wikimedia.org","images.pexels
 const max=32*1024*1024;
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let variants=Object.create(null);
-const hints={feed:"(max-width: 700px) 100vw, (max-width: 1100px) 65vw, 850px",article:"(max-width: 700px) 100vw, 850px",thumb:"(max-width: 700px) 100vw, 360px"};
+const hints={feed:"(max-width: 640px) calc(100vw - 34px), (max-width: 960px) calc(100vw - 64px), (max-width: 1324px) calc((100vw - 64px) * 0.667), 840px",card:"(max-width: 640px) calc(100vw - 34px), (max-width: 960px) calc((100vw - 64px) * 0.5), (max-width: 1324px) calc((100vw - 64px) * 0.333), 420px",article:"(max-width: 700px) 100vw, 850px",thumb:"(max-width: 700px) 100vw, 360px"};
 function attrs(url,esc,usage,v){
  if(!Array.isArray(v)||!v.length)return 'src="'+esc(url)+'"';
  return 'src="'+esc(v[0].url)+'" srcset="'+esc(v.map(x=>x.url+" "+x.width+"w").join(", "))+'" sizes="'+(hints[usage]||hints.article)+'"';
@@ -74,7 +74,7 @@ async function encode(sharp,bytes){
  const m=await sharp(bytes,opts).metadata();
  if(!["jpeg","png","webp"].includes(m.format)||(m.pages||1)>1)throw Error("unsupported raster");
  const result=[];
- for(const width of [640,1280]){
+ for(const width of [480,640,960,1280]){
   const {data,info}=await sharp(bytes,opts).rotate().resize({width,height:width,fit:"inside",withoutEnlargement:true}).webp({quality:76,effort:3}).toBuffer({resolveWithObject:true});
   if(!result.some(x=>x.width===info.width))result.push({data,width:info.width});
  }
@@ -92,7 +92,7 @@ export async function buildPhotoVariants(out,rows,photos){
   sharp=await sharpModule(cache);
   const sample=await sharp({create:{width:1600,height:1000,channels:3,background:"#447755"}}).png().toBuffer();
   const test=await encode(sharp,sample);
-  if(test.length!==2||test[0].width!==640||test[1].width!==1280||test.some(x=>x.data.toString("ascii",8,12)!=="WEBP"))throw Error("encoder self-test failed");
+  if(test.length!==4||test[0].width!==480||test[3].width!==1280||test.some(x=>x.data.toString("ascii",8,12)!=="WEBP"))throw Error("encoder self-test failed");
   console.log("GoodWorld responsive image encoder self-test passed");
  }catch(e){sharp=null;errors.push("Encoder unavailable: "+String(e.message).slice(0,200));}
  let sourceBytes=0,optimizedBytes=0,completed=0,cacheHits=0;
@@ -108,12 +108,18 @@ export async function buildPhotoVariants(out,rows,photos){
     originalSize=meta.originalSize;
     for(const width of meta.widths){if(!Number.isInteger(width)||width<1||width>1280)throw Error("invalid cache width");const data=await fs.readFile(path.join(dir,width+".webp"));if(data.toString("ascii",8,12)!=="WEBP")throw Error("invalid cache");files.push({width,data});}
     cacheHits++;
+    // Extend previous two-size cache without downloading the original again.
+    const largest=files.reduce((a,b)=>a.width>b.width?a:b);
+    let expanded=false;
+    for(const width of [480,960]){if(width>=largest.width||files.some(f=>f.width===width))continue;const {data,info}=await sharp(largest.data).resize({width,height:width,fit:"inside",withoutEnlargement:true}).webp({quality:76,effort:3}).toBuffer({resolveWithObject:true});if(!files.some(f=>f.width===info.width)){files.push({width:info.width,data});await fs.writeFile(path.join(dir,info.width+".webp"),data);expanded=true;}}
+    if(expanded)await fs.writeFile(path.join(dir,"meta.json"),JSON.stringify({...meta,widths:files.map(x=>x.width).sort((a,b)=>a-b)}));
    }catch{
     const bytes=await download(url);originalSize=bytes.length;files=await encode(sharp,bytes);
     await fs.mkdir(dir,{recursive:true});for(const f of files)await fs.writeFile(path.join(dir,f.width+".webp"),f.data);
     await fs.writeFile(path.join(dir,"meta.json"),JSON.stringify({checkedAt:Date.now(),originalSize,widths:files.map(x=>x.width)}));
    }
    const list=[];
+   files.sort((a,b)=>a.width-b.width);
    for(const f of files){const name=hash(f.data).slice(0,32)+"-"+f.width+".webp";await fs.writeFile(path.join(target,name),f.data);list.push({url:"/optimized-photos/"+name,width:f.width});optimizedBytes+=f.data.length;}
    if(list.length){variants[url]=list;completed++;sourceBytes+=originalSize;}
   }catch(e){errors.push({host:new URL(url).hostname,reason:String(e.message).slice(0,160)});}

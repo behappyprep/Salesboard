@@ -208,7 +208,7 @@ function renderFeed(){
   const representative=image&&meta.image_kind==="representative";
   const illustration=image&&meta.image_kind==="illustration";
   const imageMarkup=image?
-   '<div class="story-media"><a class="story-image-link" href="'+esc(titleUrl||newsLink(s))+'" aria-label="'+esc(displayTitle)+'"><img class="photo" '+(window.GW_PHOTO_ATTRS?window.GW_PHOTO_ATTRS(image,esc,"feed"):'src="'+esc(image)+'"')+' alt="'+esc(meta.alt_text||s.title)+'" loading="'+(i===0?'eager':'lazy')+'" decoding="async" referrerpolicy="no-referrer"'+(i===0?' fetchpriority="high"':'')+'>'+
+   '<div class="story-media"><a class="story-image-link" href="'+esc(titleUrl||newsLink(s))+'" aria-label="'+esc(displayTitle)+'"><img class="photo" '+(window.GW_PHOTO_ATTRS?window.GW_PHOTO_ATTRS(image,esc,i===0?"feed":"card"):'src="'+esc(image)+'"')+' alt="'+esc(meta.alt_text||s.title)+'" loading="'+(i===0?'eager':'lazy')+'" decoding="async" referrerpolicy="no-referrer"'+(i===0?' fetchpriority="high"':'')+'>'+
    (illustration?'<span class="representative-label">'+esc(tx("editorialIllustration")+( /^AI-generated /i.test(meta.alt_text||"")?" · AI":""))+'</span>':representative?'<span class="representative-label" title="Licensed photograph illustrating the topic, not a photo of this specific event">'+esc(tx("representative"))+'</span>':'')+
    '</a></div>'
    :'';
