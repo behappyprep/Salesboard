@@ -578,18 +578,21 @@ async function fetchPublished(){
 }
 async function fetchPhotoRights(){
   if(process.env.GOODWORLD_SEO_FIXTURE)return new Map();
-  const url=new URL(PHOTO_API);
-  url.searchParams.set("select","story_id,image_url,credit,credit_url,alt_text,rights_url,image_license,image_kind,image_rights_status");
-  url.searchParams.set("image_rights_status","eq.allowed_auto");
-  url.searchParams.set("limit","2000");
-  const res=await fetch(url,{
-   headers:{"apikey":PUBLIC_KEY,"Accept":"application/json"},
-   signal:AbortSignal.timeout(12000)
-  });
-  if(!res.ok)throw new Error("Verified photo provenance query failed. Aborting build to avoid uncredited photos.");
-  const rows=await res.json();
-  if(!Array.isArray(rows))throw new Error("Unexpected photo provenance response");
-  return new Map(rows.map(x=>[x.story_id,x]));
+  const result=new Map();
+  for(let offset=0;;offset+=500){
+    const url=new URL(PHOTO_API);
+    url.searchParams.set("select","story_id,image_url,credit,credit_url,alt_text,rights_url,image_license,image_kind,image_rights_status");
+    url.searchParams.set("image_rights_status","eq.allowed_auto");
+    url.searchParams.set("order","story_id.asc");
+    url.searchParams.set("limit","500");
+    url.searchParams.set("offset",String(offset));
+    const res=await fetch(url,{headers:{"apikey":PUBLIC_KEY,"Accept":"application/json"},signal:AbortSignal.timeout(15000)});
+    if(!res.ok)throw new Error("Verified photo provenance query failed; previous live site retained.");
+    const rows=await res.json();
+    if(!Array.isArray(rows))throw new Error("Unexpected photo provenance response");
+    for(const row of rows)result.set(row.story_id,row);
+    if(rows.length<500)return result;
+  }
 }
 async function fetchCuratedIds(){
   if(process.env.GOODWORLD_SEO_FIXTURE)return null;

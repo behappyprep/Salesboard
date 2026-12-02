@@ -59,7 +59,8 @@ export async function buildPhotoVariants(out,rows,photos){
  const target=path.join(out,"optimized-photos");
  await fs.rm(target,{recursive:true,force:true});await fs.mkdir(target,{recursive:true});
  variants=Object.create(null);
- const candidates=new Set(rows.filter(s=>s.status==="published"&&s.image_url&&photos.get(s.id)?.image_url===s.image_url&&allowed(photos.get(s.id))).map(s=>s.image_url));
+ const verified=new Set(rows.filter(s=>s.status==="published"&&s.image_url&&photos.get(s.id)?.image_url===s.image_url&&photos.get(s.id)?.image_rights_status==="allowed_auto").map(s=>s.image_url));
+ const candidates=new Set(rows.filter(s=>verified.has(s.image_url)&&photos.get(s.id)?.image_url===s.image_url&&allowed(photos.get(s.id))).map(s=>s.image_url));
  const cache=path.resolve(process.env.GOODWORLD_IMAGE_CACHE_DIR||".goodworld-image-cache");
  let sharp=null,errors=[];
  if(candidates.size)try{
@@ -92,7 +93,7 @@ export async function buildPhotoVariants(out,rows,photos){
   }catch(e){errors.push(String(e.message).slice(0,160));}
  }
  if(sharp)await Promise.all(Array.from({length:5},async()=>{while(queue.length)await one(queue.shift());}));
- const report={checked_at:new Date().toISOString(),eligible:candidates.size,optimized:completed,source_bytes:sourceBytes,variant_bytes:optimizedBytes,failed:candidates.size-completed,errors:errors.slice(0,30)};
+ const report={checked_at:new Date().toISOString(),verified:verified.size,eligible:candidates.size,skipped_by_license:verified.size-candidates.size,optimized:completed,source_bytes:sourceBytes,variant_bytes:optimizedBytes,failed:candidates.size-completed,errors:errors.slice(0,30)};
  await fs.writeFile(path.join(out,"photo-performance.json"),JSON.stringify(report,null,2));
  await fs.writeFile(path.join(out,"gw-photo-variants.js"),'window.GW_PHOTO_VARIANTS='+JSON.stringify(variants)+';\n(function(){const hints='+JSON.stringify(hints)+';const attrs='+attrs.toString()+';window.GW_PHOTO_ATTRS=(url,esc,usage)=>attrs(url,esc,usage,window.GW_PHOTO_VARIANTS[url]);})();\n');
  console.log("GoodWorld photo performance:",JSON.stringify(report));
