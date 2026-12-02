@@ -6,6 +6,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import {buildPhotoVariants,photoAttrs} from "./optimize-photos.mjs";
 import {buildLocalized,localizedPath,alternates,languageLinks} from "./localized-seo.mjs";
+import {EXTRA_SEO,hreflangCode} from "./seo-locales-extra.mjs";
 let localizedArticles=new Map();
 
 const OUT=path.resolve(process.env.GOODWORLD_OUTPUT_DIR||"goodworld-preview");
@@ -184,6 +185,12 @@ const CATEGORY_LABELS={
  }
 };
 Object.assign(CATEGORY_LABELS,{"de":{"Medical Miracles":"Medizinische Fortschritte","Animal Rescues":"Tierrettungen","Human Kindness":"Menschlichkeit","Nature Returns":"Die Natur kehrt zurück","Happy Endings":"Glückliche Ausgänge","Breakthroughs for Good":"Innovationen für alle","Lucky Breaks":"Glücksfälle"},"it":{"Medical Miracles":"Progressi medici","Animal Rescues":"Salvataggio animali","Human Kindness":"Gesti di gentilezza","Nature Returns":"La natura rinasce","Happy Endings":"Lieto fine","Breakthroughs for Good":"Innovazioni per il bene","Lucky Breaks":"Colpi di fortuna"},"pl":{"Medical Miracles":"Osiągnięcia medycyny","Animal Rescues":"Ratowanie zwierząt","Human Kindness":"Ludzka życzliwość","Nature Returns":"Powrót natury","Happy Endings":"Szczęśliwe zakończenia","Breakthroughs for Good":"Przełomy dla dobra","Lucky Breaks":"Szczęśliwe trafy"},"nl":{"Medical Miracles":"Medische doorbraken","Animal Rescues":"Dierenreddingen","Human Kindness":"Menselijke vriendelijkheid","Nature Returns":"Natuur herstelt zich","Happy Endings":"Goede afloop","Breakthroughs for Good":"Innovaties voor iedereen","Lucky Breaks":"Gelukstreffers"},"uk":{"Medical Miracles":"Медичні досягнення","Animal Rescues":"Порятунок тварин","Human Kindness":"Добрі вчинки","Nature Returns":"Відновлення природи","Happy Endings":"Щасливі історії","Breakthroughs for Good":"Винаходи на благо","Lucky Breaks":"Несподівана удача"},"ro":{"Medical Miracles":"Progrese medicale","Animal Rescues":"Salvarea animalelor","Human Kindness":"Bunătate umană","Nature Returns":"Natura renaște","Happy Endings":"Finaluri fericite","Breakthroughs for Good":"Inovații pentru bine","Lucky Breaks":"Noroc neașteptat"},"tr":{"Medical Miracles":"Tıbbi başarılar","Animal Rescues":"Hayvan kurtarmaları","Human Kindness":"İnsan iyiliği","Nature Returns":"Doğa geri dönüyor","Happy Endings":"Mutlu sonlar","Breakthroughs for Good":"İyilik için yenilikler","Lucky Breaks":"Şanslı tesadüfler"},"ja":{"Medical Miracles":"医療の進歩","Animal Rescues":"動物の救助","Human Kindness":"人の優しさ","Nature Returns":"自然の回復","Happy Endings":"幸せな結末","Breakthroughs for Good":"社会を良くする発明","Lucky Breaks":"幸運な発見"},"ko":{"Medical Miracles":"의학의 진전","Animal Rescues":"동물 구조","Human Kindness":"사람들의 친절","Nature Returns":"자연의 회복","Happy Endings":"행복한 결말","Breakthroughs for Good":"세상을 위한 혁신","Lucky Breaks":"뜻밖의 행운"}});
+for(const [lang,p] of Object.entries(EXTRA_SEO)){
+ LOCALIZED[lang]={title:p.heading+" | GoodWorld",description:p.heading+" · "+Object.values(p.categories).join(", ")+".",heading:p.heading,label:p.home};
+ CATEGORY_LABELS[lang]=p.categories;
+ ILLUSTRATION_LABELS[lang]=p.illustration;
+ FEED_LABELS[lang]={representative:p.representative,read:p.home,source:p.source};
+}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const iso=s=>new Date(s).toISOString();
 const formatDate=s=>new Date(s).toLocaleDateString("en-US",{timeZone:"UTC",year:"numeric",month:"long",day:"numeric"});
@@ -300,7 +307,7 @@ function archiveHtml(stories){
 function pageAlternates(available){
  const languages=["en",...available];
  return '<link rel="alternate" hreflang="x-default" href="'+SITE+'/">'+
- languages.map(language=>'<link rel="alternate" hreflang="'+language+
+ languages.map(language=>'<link rel="alternate" hreflang="'+hreflangCode(language)+
  '" href="'+SITE+(language==="en"?"/":"/"+language+"/")+'">').join("");
 }
 function relativeStaticPathToRoot(html){
@@ -398,7 +405,8 @@ async function writeSearchLandingPages(rows,photos){
   }catch(err){if(err?.code!=="ENOENT")console.warn("Translation file invalid for",language)}
  }
  const langs=[...translations.keys()];
- const alternates=pageAlternates(langs);
+ const indexed=langs.filter(l=>!Object.hasOwn(EXTRA_SEO,l)||[...localizedArticles.values()].some(v=>v.includes(l)));
+ const alternates=pageAlternates(indexed);
  const mainFeed=preRenderedFeed(rows,photos,"en",null);
  const heroPreload=heroPreloadFor(mainFeed);
  base=replaceFeedContent(base,mainFeed);
@@ -425,6 +433,7 @@ async function writeSearchLandingPages(rows,photos){
   html=html.replace(/<meta property="og:url" content="[^"]*"\/>/,
     '<meta property="og:url" content="'+SITE+'/'+language+'/"/>');
   html=html.replace('"inLanguage":"en"','"inLanguage":"'+language+'"');
+  if(!indexed.includes(language)){html=html.replace(/<link[^>]*hreflang="[^"]+"[^>]*>/g,"");html=html.replace(/<meta name="robots" content="[^"]*">/,'<meta name="robots" content="noindex,follow">');}
   const preRendered=preRenderedFeed(rows,photos,language,translations.get(language));
   html=html.replace(mainFeed,preRendered);
   html=html.replace(/<link[^>]*data-gw-hero-preload="1"[^>]*>/g,"");
@@ -432,7 +441,7 @@ async function writeSearchLandingPages(rows,photos){
   await fs.mkdir(path.join(OUT,language),{recursive:true});
   await fs.writeFile(path.join(OUT,language,"index.html"),html,"utf8");
  }
- return langs;
+ return indexed;
 }
 
 function sitemapXml(stories,locales,latestPublication,localizedPaths=[]){
