@@ -193,6 +193,7 @@ function gwHydrateHero(markup){
  grid.setAttribute("aria-label",nextGrid.getAttribute("aria-label")||"News");
  const oldFooter=shell.querySelector(".feed-footer"),nextFooter=nextShell.querySelector(".feed-footer");
  if(nextFooter){if(oldFooter)oldFooter.replaceWith(nextFooter);else shell.append(nextFooter);}
+ for(const node of [...shell.children])if(node.classList.contains("gw-topic-nav"))node.remove();
  shell.removeAttribute("data-goodworld-server-rendered");
  return true;
 }

@@ -659,10 +659,10 @@ async function applyEditorialOverrides(rows){
   const overrideFile=path.join(OUT,"editorial-overrides",language+".json");
   const generatedFile=path.join(OUT,"translations",language+".json");
   let ov,base;
-  try{
-   ov=JSON.parse(await fs.readFile(overrideFile,"utf8"));
-   base=JSON.parse(await fs.readFile(generatedFile,"utf8"));
-  }catch(e){if(e?.code==="ENOENT")continue;throw new Error("Invalid translation override for "+language+": "+e.message)}
+  try{base=JSON.parse(await fs.readFile(generatedFile,"utf8"))}
+  catch(e){if(e?.code==="ENOENT")continue;throw new Error("Invalid translation file for "+language+": "+e.message)}
+  try{ov=JSON.parse(await fs.readFile(overrideFile,"utf8"))}
+  catch(e){if(e?.code!=="ENOENT")throw new Error("Invalid translation override for "+language+": "+e.message);ov={language,stories:{}}}
   if(ov.language!==language||base.language!==language||!ov.stories||!base.stories)
    throw new Error("Invalid translation override structure for "+language);
   for(const [slug,edit] of Object.entries(ov.stories)){

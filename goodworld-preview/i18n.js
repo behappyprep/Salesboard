@@ -43,7 +43,7 @@
  // Keep the original shard mapping when inactive languages are hidden.
  const INFO_SHARD_BY_LOCALE=Object.freeze({"en":"01","zh":"01","hi":"01","es":"01","ar":"01","fr":"01","bn":"01","pt":"01","id":"02","ur":"02","ru":"02","de":"02","it":"02","pl":"02","nl":"02","uk":"02","ro":"03","tr":"03","ja":"03","ko":"03","bg":"03","hr":"03","cs":"03","da":"03","et":"04","fi":"04","el":"04","hu":"04","ga":"04","lv":"04","lt":"04","mt":"04","sk":"05","sl":"05","sv":"05","sq":"05","be":"05","bs":"05","is":"05","mk":"05","nb":"06","sr":"06","ka":"06","hy":"06","az":"06","cnr":"07","ca":"07","eu":"07","gl":"07"});
  const EUROPEAN_CODES=new Set(["en","es","fr","pt","ru","de","it","pl","nl","uk","ro","tr","bg","hr","cs","da","et","fi","el","hu","ga","lv","lt","mt","sk","sl","sv","sq","be","bs","is","mk","nb","sr","ka","hy","az","cnr","ca","eu","gl"]);
- const PUBLISHED_LOCALE_CODES=new Set(["en","zh","hi","es","ar","fr","bn","pt","id","ur","ru","de","pl","uk","it","nl","ro","tr","ja","ko"]);
+ const PUBLISHED_LOCALE_CODES=new Set(LANGS.map(x=>x[0]));
  const missingLabels={
  bg:"Преводът на новините се подготвя.",hr:"Prijevodi vijesti su u pripremi.",cs:"Překlady zpráv se připravují.",
  da:"Oversættelser af nyheder er under udarbejdelse.",et:"Uudiste tõlked on ettevalmistamisel.",fi:"Uutisten käännökset ovat valmisteilla.",
@@ -928,7 +928,7 @@
  let lang="en", cache=null,cacheLang="en",categoryLabels={},seq=0;
  const supported=new Set(LANGS.map(x=>x[0]));
  const currentParam=new URLSearchParams(location.search).get("lang");
- const pathLanguage=/^\/(zh|hi|es|ar|fr|bn|pt|id|ur|ru|de|it|pl|nl|uk|ro|tr|ja|ko)\/$/.exec(location.pathname)?.[1]||null;
+ const pathLanguage=/^\/([a-z]{2,3})\/$/.exec(location.pathname)?.[1]||null;
  function stored(){try{return localStorage.getItem("goodworld:language")}catch{return null}}
  const browserLang=(navigator.language||"en").toLowerCase().split("-")[0];
  lang=supported.has(pathLanguage)?pathLanguage:supported.has(currentParam)?currentParam:supported.has(stored())?stored():supported.has(browserLang)?browserLang:"en";
@@ -1006,7 +1006,7 @@
   if(next==="en")url.searchParams.delete("lang");else url.searchParams.set("lang",next);
   history.replaceState(history.state,"",url.pathname+url.search+url.hash);
   window.GWAnalytics?.track("language_change",{language:next,method:"selector"});
-  const isHomepage=location.pathname==="/"||/^\/(zh|hi|es|ar|fr|bn|pt|id|ur|ru|de|it|pl|nl|uk|ro|tr|ja|ko)\/$/.test(location.pathname);
+  const isHomepage=location.pathname==="/"||PUBLISHED_LOCALE_CODES.has(/^\/([a-z]{2,3})\/$/.exec(location.pathname)?.[1]);
   if(isHomepage){
    location.assign(next==="en"?"/":PUBLISHED_LOCALE_CODES.has(next)?"/"+next+"/":"/?lang="+encodeURIComponent(next));
    return;
