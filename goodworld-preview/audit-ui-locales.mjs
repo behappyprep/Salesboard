@@ -26,8 +26,8 @@ function packFromJs(src, name) {
   return context.window[name] || {};
 }
 
-const { LANGS, BASE, DICT, PUBLISHED_LOCALE_CODES } =
-  extract(reader, " const LANGS=", " let lang=", "{ LANGS, BASE, DICT, PUBLISHED_LOCALE_CODES }");
+const { LANGS, BASE, DICT, PUBLISHED_LOCALE_CODES, INFO_SHARD_BY_LOCALE } =
+  extract(reader, " const LANGS=", " let lang=", "{ LANGS, BASE, DICT, PUBLISHED_LOCALE_CODES, INFO_SHARD_BY_LOCALE }");
 const { base, packs } =
   extract(account, " const base=", " const words={};", "{ base, packs }");
 const extras = packFromJs(extraText, "GW_EXTRA_LOCALIZATIONS");
@@ -44,7 +44,7 @@ const reports = codes.map((code, index)=>{
   const missingAccount = Math.max(0,base.length-authPack.filter(s=>typeof s==="string"&&s.trim()).length);
   const statusPack = notices[code]||{};
   const missingNotices = noticeSource.filter(key=>typeof statusPack[key]!=="string"||!statusPack[key].trim()).length;
-  const shard=String(Math.floor(index/8)+1).padStart(2,"0");
+  const shard=INFO_SHARD_BY_LOCALE[code];
   const infoPack=JSON.parse(file("info-page-translations-"+shard+".json"))[code]||{};
   const missingInfo=Math.max(0,expectedInfo-Object.values(infoPack).filter(s=>typeof s==="string"&&s.trim()).length);
   const errors = [];
