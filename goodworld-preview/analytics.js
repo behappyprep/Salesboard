@@ -90,7 +90,7 @@
  function translatePrivacyControls(){
   const root=document.getElementById("gw-privacy-controls");
   if(!root)return;
-  const lang=window.GW_I18N?.getLang?.()||(()=>{try{return localStorage.getItem("goodworld:language")||"en"}catch{return "en"}})();
+  const lang=window.GW_I18N?.getLang?.()||(/^\/[a-z]{2}\/stories\//.test(location.pathname)?document.documentElement.lang:"")||(()=>{try{return localStorage.getItem("goodworld:language")||"en"}catch{return "en"}})();
   const dict=window.GW_STATUS_LOCALIZATIONS?.[lang]||{};
   const tr=english=>dict[english]||english;
   const strong=root.querySelector(".gw-consent-copy strong");
